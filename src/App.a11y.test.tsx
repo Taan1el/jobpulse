@@ -4,8 +4,11 @@ import axe from 'axe-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
 
-// jsdom has no layout engine, so axe cannot measure color contrast here.
-const rulesJsdomCannotCheck = new Set(['color-contrast'])
+// jsdom has no layout engine and no canvas. Without layout axe cannot measure
+// color contrast. Without a canvas, label-content-name-mismatch cannot tell
+// icon ligatures from text, so axe 4.14 and newer report it as an error
+// ("error-occurred") on the first button it checks. Both need a real browser.
+const rulesJsdomCannotCheck = new Set(['color-contrast', 'label-content-name-mismatch'])
 
 // axe reports some problems, such as aria-label on an element without a role,
 // as "incomplete" instead of a violation, so both lists are treated as failures.
