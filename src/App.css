@@ -604,6 +604,16 @@ textarea[aria-invalid='true'] {
   margin-top: 4px;
 }
 
+.data-action .field-error {
+  color: var(--bad);
+}
+
+.data-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* New signal form */
 .signal-form {
   display: flex;

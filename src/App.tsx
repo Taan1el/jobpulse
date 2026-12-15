@@ -9,7 +9,6 @@ import {
 } from '../shared/signaldesk'
 import {
   DemoBanner,
-  ExportPanel,
   Header,
   ImportPanel,
   IntegrationStates,
@@ -18,6 +17,7 @@ import {
   SignalDetail,
   SignalForm,
   SignalList,
+  SnapshotPanel,
   SummaryGrid,
 } from './components'
 import {
@@ -25,7 +25,9 @@ import {
   signalDeskReducer,
   type NewSignal,
 } from './state/signalDeskReducer'
+import { createSnapshot, maxSnapshotBytes, parseSnapshot } from './state/snapshot'
 import { loadState, saveState } from './state/storage'
+import { formatCount } from './utils/pluralize'
 import './App.css'
 
 const statusMessageDuration = 3500
@@ -42,6 +44,16 @@ const signalCategories = categories.filter(
   (category): category is SignalCategory => category !== 'All',
 )
 
+// FileReader instead of File.text(), which some test environments lack.
+function readFileText(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(file)
+  })
+}
+
 // A fresh id per message restarts the dismiss timer even when the text repeats.
 type StatusMessage = {
   id: number
@@ -57,6 +69,7 @@ function App() {
   const [activeScenarioId, setActiveScenarioId] = useState(1)
   const [selectedSignalId, setSelectedSignalId] = useState<number>()
   const [statusMessage, setStatusMessage] = useState<StatusMessage | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
 
   useEffect(() => {
     saveState(state)
@@ -163,12 +176,8 @@ function App() {
   }
 
   function exportSignals() {
-    const exportPayload = {
-      exportedAt: new Date().toISOString(),
-      signals: state.signals,
-      tasks: state.tasks,
-    }
-    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+    const snapshot = createSnapshot(state, new Date())
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
       type: 'application/json',
     })
     const url = URL.createObjectURL(blob)
@@ -181,12 +190,50 @@ function App() {
     showToast('Exported signals snapshot as JSON')
   }
 
+  async function importSnapshot(file: File) {
+    if (file.size > maxSnapshotBytes) {
+      setImportError(`${file.name} is larger than 1 MB, so it was not imported.`)
+      return
+    }
+
+    let text: string
+    try {
+      text = await readFileText(file)
+    } catch {
+      setImportError(`${file.name} could not be read.`)
+      return
+    }
+
+    const result = parseSnapshot(text)
+    if (!result.ok) {
+      setImportError(`${file.name} was not imported. ${result.error}`)
+      return
+    }
+
+    const { signals, tasks } = result.state
+    const confirmed = window.confirm(
+      `Replace your ${formatCount(state.signals.length, 'signal')} and ${formatCount(state.tasks.length, 'task')} with the ${formatCount(signals.length, 'signal')} and ${formatCount(tasks.length, 'task')} in ${file.name}? Export first if you want to keep the current data.`,
+    )
+    if (!confirmed) {
+      setImportError(null)
+      return
+    }
+
+    dispatch({ type: 'stateReset', state: result.state })
+    setSelectedSignalId(undefined)
+    setImportError(null)
+    showToast(
+      `Imported ${file.name}: ${formatCount(signals.length, 'signal')}, ${formatCount(tasks.length, 'task')}`,
+    )
+  }
+
   function resetDemoData() {
     dispatch({ type: 'stateReset', state: initialState })
     setSearchQuery('')
     setActiveCategory('All')
     setSortOption('mentions')
     setSelectedSignalId(undefined)
+    setImportError(null)
     showToast('Reset all signals and queue to default demo state')
   }
 
@@ -237,7 +284,11 @@ function App() {
                 onImport={importSampleBatch}
                 requirementCount={sampleSignalBatch.requirements.length}
               />
-              <ExportPanel onExport={exportSignals} />
+              <SnapshotPanel
+                importError={importError}
+                onExport={exportSignals}
+                onImportFile={importSnapshot}
+              />
             </div>
             <SignalForm
               categories={signalCategories}

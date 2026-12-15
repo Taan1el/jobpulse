@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -56,6 +56,17 @@ describe('SignalDesk accessibility', () => {
     const { container } = render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'Save signal' }))
+
+    expect(await findViolations(container)).toEqual([])
+  }, 15000)
+
+  it('has no axe violations while a refused snapshot import is explained', async () => {
+    const { container } = render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Snapshot file to import'), {
+      target: { files: [new File(['not json'], 'broken.json', { type: 'application/json' })] },
+    })
+    await screen.findByRole('alert')
 
     expect(await findViolations(container)).toEqual([])
   }, 15000)
