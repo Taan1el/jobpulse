@@ -15,11 +15,11 @@ const signalCategories: ReadonlySet<string> = new Set([
 ])
 const taskStatuses: ReadonlySet<string> = new Set(['Next', 'In progress', 'Done'])
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function isWorkSignal(value: unknown): value is WorkSignal {
+export function isWorkSignal(value: unknown): value is WorkSignal {
   return (
     isRecord(value) &&
     Number.isInteger(value.id) &&
@@ -32,7 +32,7 @@ function isWorkSignal(value: unknown): value is WorkSignal {
   )
 }
 
-function isProjectTask(value: unknown): value is ProjectTask {
+export function isProjectTask(value: unknown): value is ProjectTask {
   return (
     isRecord(value) &&
     Number.isInteger(value.id) &&
