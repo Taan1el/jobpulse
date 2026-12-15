@@ -40,6 +40,9 @@ next step: Start, Complete, or Reopen.
 - **Import sample batch** merges three sample requirements once. Importing
   again is blocked until the demo data is reset.
 - **Export JSON** downloads the current signals and tasks.
+- **Import JSON** loads a file from Export JSON, or a hand-edited copy, and
+  replaces the signals and build queue after a confirmation. A file with a
+  problem is refused with a message that names the first bad entry.
 - **Reset sample data**, in the demo bar at the top, restores the sample data
   after a confirmation prompt.
 

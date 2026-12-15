@@ -23,7 +23,8 @@ A short walkthrough of each part of the app is in [docs/demo.md](docs/demo.md).
 - **Sample batch import**: merges three sample requirements once. Skills that are already tracked get one more mention and keep the text you wrote.
 - **Add signal form**: inline validation for empty fields and for skills that are already tracked.
 - **Connection states**: Ready, Loading, Empty, and Error views for a remote source. These are sample states; the app makes no network requests.
-- **Export and reset**: download the current signals and tasks as JSON, or restore the sample data from the demo bar.
+- **Snapshot export and import**: download the current signals and tasks as JSON, and load that file (or a hand-edited copy) back in. Imports are checked before anything changes: a file with a missing field, an unknown category or status, a repeated id or skill, or more than 500 entries is refused with a message that names the first problem, and a valid file replaces the page only after a confirmation.
+- **Reset**: restore the sample data from the demo bar.
 
 ## Getting started
 
@@ -54,8 +55,9 @@ This starts the Vite dev server at `http://localhost:5173`. There is nothing els
 
 - **State**: every change goes through a typed reducer ([src/state/signalDeskReducer.ts](src/state/signalDeskReducer.ts)) with one action per user intent. It is a pure function with its own unit tests.
 - **Persistence**: [src/state/storage.ts](src/state/storage.ts) saves to `localStorage` and checks every saved signal and task before restoring them. Anything malformed falls back to the sample data instead of crashing the page.
+- **Snapshots**: [src/state/snapshot.ts](src/state/snapshot.ts) builds the export file and checks an imported one with the same signal and task rules the saved state uses, plus limits for size, entry count, repeated ids and repeated skills. An import goes through the reducer as one state replacement.
 - **Components**: presentational components live in [src/components](src/components). The signal form owns its field state and validation and passes a clean `NewSignal` up to the app.
-- **Accessibility**: semantic landmarks, lists, and fieldsets; labelled controls; visible focus styles; status messages through a live region that stays mounted; form errors linked with `aria-describedby`; reduced-motion support. axe-core runs in the test suite, and oxlint's jsx-a11y rules run in CI.
+- **Accessibility**: semantic landmarks, lists, and fieldsets; labelled controls; visible focus styles; status messages through a live region that stays mounted; form errors linked with `aria-describedby`; reduced-motion support. axe-core runs in the test suite (color contrast and the label-in-name rule need a real browser, so the jsdom tests skip those two), and oxlint's jsx-a11y rules run in CI.
 
 ```mermaid
 flowchart LR
@@ -72,7 +74,7 @@ flowchart LR
 shared/signaldesk.ts       Domain types and sample data
 src/App.tsx                Page layout, derived values, and event handlers
 src/components/            Presentational components and the signal form
-src/state/                 Reducer, storage, and their unit tests
+src/state/                 Reducer, storage, snapshot import, and their unit tests
 src/utils/pluralize.ts     Singular/plural count formatting, with its own test
 src/styles/tokens.css      Design tokens (color, type, radius)
 src/App.test.tsx           Behavior tests through the UI
@@ -83,13 +85,13 @@ docs/                      Walkthrough and screenshots
 
 ## Testing
 
-Vitest and React Testing Library cover user-facing behavior: filtering, search, sorting, form validation, the build queue, sample batch import, export, reset, live-region announcements, and recovery from corrupted `localStorage` data. The reducer and storage module have separate unit tests for edge cases (duplicate imports, unknown enum values, id generation). axe-core checks the main screen states for accessibility violations.
+Vitest and React Testing Library cover user-facing behavior: filtering, search, sorting, form validation, the build queue, sample batch import, snapshot export and import, reset, live-region announcements, and recovery from corrupted `localStorage` data. The reducer, storage module and snapshot parser have separate unit tests for edge cases (duplicate imports, unknown enum values, id generation, refused snapshot files). axe-core checks the main screen states for accessibility violations.
 
 ```bash
 npm test
 ```
 
-41 tests across 5 files as of this release. Run `npm run lint` for static checks (oxlint, including jsx-a11y rules).
+58 tests across 8 files. Run `npm run lint` for static checks (oxlint, including jsx-a11y rules).
 
 ## Deployment
 
@@ -116,7 +118,6 @@ npx vite preview --base /jobpulse/
 
 - Let users add and edit reference profiles instead of starting from the sample set.
 - Extract the reusable UI pieces into a separate component library.
-- Add optional schema validation on JSON import so a hand-edited file can be brought back in, not just exported.
 - Let users rename or delete individual signals and tasks.
 
 ## License

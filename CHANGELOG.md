@@ -14,13 +14,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Moved the selected signal and the numbered build order into the right column, with the sample batch, export and new signal form below them.
 - Replaced the stats strip with a short tally of skills, mentions and closed tasks beside the title, and turned the panels into open sections divided by rules.
 - Rows on narrow screens stack the bar under the skill name, and every control stays at least 44px tall.
+- The export section is now called Snapshot and holds both Export JSON and Import JSON. Exported files also list which sample batches were already imported, so importing the file back does not count a batch twice.
 
 ### Fixed
 
 - The leaderboard table can now be focused and scrolled sideways with the keyboard on narrow screens.
+- The accessibility tests pass with axe-core 4.14, whose label-in-name check needs a canvas that jsdom lacks. The jsdom tests now skip that rule, as they already skip color contrast, since both need a real browser.
 
 ### Added
 
+- Import JSON in the Snapshot section loads a file from Export JSON, or a hand-edited copy, and replaces the signals and build queue after a confirmation. A file that is not JSON, misses a field, uses an unknown category or status, repeats an id or skill, or holds more than 500 entries is refused with a message naming the first problem, and nothing changes.
 - A test that checks every scrollable container is a labelled, focusable region.
 
 ## [1.0.0] - 2026-09-13
