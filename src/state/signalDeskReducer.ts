@@ -10,8 +10,12 @@ export type NewSignal = Omit<WorkSignal, 'id' | 'mentions'>
 
 export type SignalDeskAction =
   | { type: 'signalAdded'; signal: NewSignal }
+  | { type: 'signalEdited'; signalId: number; signal: NewSignal }
+  | { type: 'signalDeleted'; signalId: number }
   | { type: 'mentionAdded'; signalId: number }
   | { type: 'taskAdvanced'; taskId: number }
+  | { type: 'taskRenamed'; taskId: number; title: string }
+  | { type: 'taskDeleted'; taskId: number }
   | { type: 'batchImported'; batch: SignalBatch }
   | { type: 'stateReset'; state: SignalDeskState }
 
@@ -64,6 +68,61 @@ function importSignals(
   return [...newSignals, ...updatedSignals]
 }
 
+// Another signal already uses this skill, compared case-insensitively. The
+// signal being edited may keep its own skill or change only its case.
+export function skillTakenByOther(
+  signals: WorkSignal[],
+  skill: string,
+  signalId?: number,
+) {
+  const wanted = skill.trim().toLowerCase()
+
+  return signals.some(
+    (signal) => signal.id !== signalId && signal.skill.toLowerCase() === wanted,
+  )
+}
+
+function editSignal(state: SignalDeskState, signalId: number, edit: NewSignal) {
+  const signal = {
+    skill: edit.skill.trim(),
+    category: edit.category,
+    evidence: edit.evidence.trim(),
+    projectAngle: edit.projectAngle.trim(),
+  }
+  const exists = state.signals.some((item) => item.id === signalId)
+
+  // The form refuses these too; the reducer keeps stored data valid either way.
+  if (
+    !exists ||
+    !signal.skill ||
+    !signal.evidence ||
+    !signal.projectAngle ||
+    skillTakenByOther(state.signals, signal.skill, signalId)
+  ) {
+    return state
+  }
+
+  return {
+    ...state,
+    signals: state.signals.map((item) =>
+      item.id === signalId ? { ...item, ...signal } : item,
+    ),
+  }
+}
+
+function renameTask(state: SignalDeskState, taskId: number, rawTitle: string) {
+  const title = rawTitle.trim()
+
+  if (!title || !state.tasks.some((task) => task.id === taskId)) {
+    return state
+  }
+
+  return {
+    ...state,
+    tasks: state.tasks.map((task) => (task.id === taskId ? { ...task, title } : task)),
+  }
+}
+
 export function signalDeskReducer(
   state: SignalDeskState,
   action: SignalDeskAction,
@@ -76,6 +135,28 @@ export function signalDeskReducer(
           { ...action.signal, id: nextSignalId(state.signals), mentions: 1 },
           ...state.signals,
         ],
+      }
+    case 'signalEdited':
+      return editSignal(state, action.signalId, action.signal)
+    case 'signalDeleted':
+      if (!state.signals.some((signal) => signal.id === action.signalId)) {
+        return state
+      }
+
+      return {
+        ...state,
+        signals: state.signals.filter((signal) => signal.id !== action.signalId),
+      }
+    case 'taskRenamed':
+      return renameTask(state, action.taskId, action.title)
+    case 'taskDeleted':
+      if (!state.tasks.some((task) => task.id === action.taskId)) {
+        return state
+      }
+
+      return {
+        ...state,
+        tasks: state.tasks.filter((task) => task.id !== action.taskId),
       }
     case 'mentionAdded':
       return {

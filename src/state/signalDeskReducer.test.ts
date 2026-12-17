@@ -4,7 +4,12 @@ import {
   type SignalBatch,
   type SignalDeskState,
 } from '../../shared/signaldesk'
-import { findNewSignals, nextSignalId, signalDeskReducer } from './signalDeskReducer'
+import {
+  findNewSignals,
+  nextSignalId,
+  signalDeskReducer,
+  skillTakenByOther,
+} from './signalDeskReducer'
 
 function mentionsFor(state: SignalDeskState, signalId: number) {
   return state.signals.find((signal) => signal.id === signalId)?.mentions
@@ -123,5 +128,101 @@ describe('nextSignalId', () => {
 
   it('starts at 1 for an empty list', () => {
     expect(nextSignalId([])).toBe(1)
+  })
+})
+
+describe('editing and deleting', () => {
+  const edit = {
+    skill: '  React with TypeScript ',
+    category: 'Quality' as const,
+    evidence: ' Typed props catch mistakes early. ',
+    projectAngle: ' Type every component. ',
+  }
+
+  it('edits a signal, trims the text and keeps its id and mentions', () => {
+    const state = signalDeskReducer(initialState, {
+      type: 'signalEdited',
+      signalId: 1,
+      signal: edit,
+    })
+
+    expect(state.signals[0]).toEqual({
+      id: 1,
+      mentions: 9,
+      skill: 'React with TypeScript',
+      category: 'Quality',
+      evidence: 'Typed props catch mistakes early.',
+      projectAngle: 'Type every component.',
+    })
+    expect(state.signals.slice(1)).toEqual(initialState.signals.slice(1))
+  })
+
+  it('lets a signal change only the case of its own skill', () => {
+    const state = signalDeskReducer(initialState, {
+      type: 'signalEdited',
+      signalId: 1,
+      signal: { ...edit, skill: 'react + typescript' },
+    })
+
+    expect(state.signals[0].skill).toBe('react + typescript')
+  })
+
+  it('refuses an edit with a blank field, a skill another signal uses or an unknown id', () => {
+    const refused = [
+      { signalId: 1, signal: { ...edit, skill: '   ' } },
+      { signalId: 1, signal: { ...edit, evidence: '' } },
+      { signalId: 1, signal: { ...edit, projectAngle: ' ' } },
+      { signalId: 1, signal: { ...edit, skill: 'rest INTEGRATION' } },
+      { signalId: 99, signal: edit },
+    ]
+
+    for (const action of refused) {
+      expect(signalDeskReducer(initialState, { type: 'signalEdited', ...action })).toBe(
+        initialState,
+      )
+    }
+  })
+
+  it('deletes one signal and ignores an unknown id', () => {
+    const state = signalDeskReducer(initialState, { type: 'signalDeleted', signalId: 2 })
+
+    expect(state.signals.map((signal) => signal.id)).toEqual([1, 3, 4, 5])
+    expect(state.tasks).toBe(initialState.tasks)
+    expect(signalDeskReducer(initialState, { type: 'signalDeleted', signalId: 99 })).toBe(
+      initialState,
+    )
+  })
+
+  it('renames a task, keeps its status and refuses a blank title', () => {
+    const state = signalDeskReducer(initialState, {
+      type: 'taskRenamed',
+      taskId: 3,
+      title: '  Write reducer tests ',
+    })
+
+    expect(state.tasks[2]).toEqual({ ...initialState.tasks[2], title: 'Write reducer tests' })
+    expect(
+      signalDeskReducer(initialState, { type: 'taskRenamed', taskId: 3, title: '  ' }),
+    ).toBe(initialState)
+    expect(
+      signalDeskReducer(initialState, { type: 'taskRenamed', taskId: 99, title: 'Other' }),
+    ).toBe(initialState)
+  })
+
+  it('deletes one task and ignores an unknown id', () => {
+    const state = signalDeskReducer(initialState, { type: 'taskDeleted', taskId: 1 })
+
+    expect(state.tasks.map((task) => task.id)).toEqual([2, 3, 4, 5])
+    expect(signalDeskReducer(initialState, { type: 'taskDeleted', taskId: 99 })).toBe(
+      initialState,
+    )
+  })
+})
+
+describe('skillTakenByOther', () => {
+  it('compares case-insensitively and ignores the signal being edited', () => {
+    expect(skillTakenByOther(initialState.signals, ' rest integration ')).toBe(true)
+    expect(skillTakenByOther(initialState.signals, 'REST integration', 2)).toBe(false)
+    expect(skillTakenByOther(initialState.signals, 'GraphQL')).toBe(false)
   })
 })
