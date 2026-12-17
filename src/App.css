@@ -581,6 +581,79 @@ textarea[aria-invalid='true'] {
   border-color: var(--ink);
 }
 
+/* Text buttons: same 44px hit area, no fill or border, underline on hover */
+.btn-text {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink);
+  padding: 0 12px;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 120ms, color 120ms;
+}
+
+.btn-text:hover {
+  text-decoration-color: currentColor;
+}
+
+.btn-danger {
+  color: var(--bad);
+}
+
+/* Edit, rename and delete rows */
+.detail-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.signal-detail .detail-actions {
+  margin-top: 24px;
+}
+
+.detail-actions .btn-primary {
+  width: auto;
+}
+
+.signal-edit-form,
+.queue-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.queue-rename {
+  gap: 8px;
+  margin-top: 0;
+}
+
+.queue-rename label {
+  font-weight: 600;
+}
+
+/* .queue-item p would otherwise turn the error secondary gray. */
+.queue-item .field-error {
+  color: var(--bad);
+}
+
+.edit-note,
+.queue-empty {
+  color: var(--ink-2);
+}
+
+.queue-empty {
+  margin-top: 8px;
+}
+
+.signal-detail h3:focus-visible,
+.signal-detail p:focus-visible,
+.panel-heading:focus-visible {
+  outline-offset: 4px;
+}
+
 /* Data actions */
 .data-actions {
   display: flex;

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -57,6 +57,23 @@ describe('SignalDesk accessibility', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save signal' }))
 
+    expect(await findViolations(container)).toEqual([])
+  }, 15000)
+
+  it('has no axe violations while a signal and a task are being edited', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Edit signal: React + TypeScript' }))
+    await user.clear(
+      within(screen.getByRole('form', { name: 'Edit React + TypeScript' })).getByLabelText('Skill'),
+    )
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.click(screen.getByRole('button', { name: 'Rename: Write component tests' }))
+    await user.clear(screen.getByLabelText('Task title'))
+    await user.click(screen.getByRole('button', { name: 'Save title' }))
+
+    expect(screen.getAllByText(/^Enter (the skill|a task title)/)).toHaveLength(2)
     expect(await findViolations(container)).toEqual([])
   }, 15000)
 

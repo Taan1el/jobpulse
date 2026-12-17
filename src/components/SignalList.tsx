@@ -85,10 +85,22 @@ export function SignalList({
 
       {signals.length === 0 ? (
         <div className="empty-signals-state">
-          <p className="empty-title">No matching requirement signals</p>
-          <p className="empty-desc">
-            Try adjusting your search query or switching the category filter above.
-          </p>
+          {totalCount === 0 ? (
+            <>
+              <p className="empty-title">No signals yet</p>
+              <p className="empty-desc">
+                Add one with the New requirement form, import the sample batch or import a
+                snapshot.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="empty-title">No matching requirement signals</p>
+              <p className="empty-desc">
+                Try adjusting your search query or switching the category filter above.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         // Keyboard users need focus on this wrapper to scroll the table sideways.

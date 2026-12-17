@@ -4,8 +4,10 @@ import {
   integrationScenarios,
   referenceProfiles,
   sampleSignalBatch,
+  type ProjectTask,
   type SignalCategory,
   type SignalSortOption,
+  type WorkSignal,
 } from '../shared/signaldesk'
 import {
   DemoBanner,
@@ -161,6 +163,42 @@ function App() {
     dispatch({ type: 'taskAdvanced', taskId })
   }
 
+  function saveSignal(signalId: number, signal: NewSignal) {
+    dispatch({ type: 'signalEdited', signalId, signal })
+    showToast(`Saved changes to "${signal.skill}"`)
+  }
+
+  function deleteSignal(signal: WorkSignal) {
+    const confirmed = window.confirm(
+      `Delete "${signal.skill}" and its ${formatCount(signal.mentions, 'mention')}? This cannot be undone. Export first if you want to keep it.`,
+    )
+    if (!confirmed) {
+      return false
+    }
+
+    dispatch({ type: 'signalDeleted', signalId: signal.id })
+    // The detail panel falls back to the signal with the most mentions.
+    setSelectedSignalId(undefined)
+    showToast(`Deleted signal: "${signal.skill}"`)
+    return true
+  }
+
+  function renameTask(taskId: number, title: string) {
+    dispatch({ type: 'taskRenamed', taskId, title })
+    showToast(`Renamed task to "${title}"`)
+  }
+
+  function deleteTask(task: ProjectTask) {
+    const confirmed = window.confirm(`Delete the task "${task.title}"? This cannot be undone.`)
+    if (!confirmed) {
+      return false
+    }
+
+    dispatch({ type: 'taskDeleted', taskId: task.id })
+    showToast(`Deleted task: "${task.title}"`)
+    return true
+  }
+
   function importSampleBatch() {
     if (sampleBatchImported) {
       return
@@ -276,8 +314,19 @@ function App() {
           </div>
 
           <aside className="side-column">
-            <SignalDetail signal={selectedSignal} />
-            <ProjectQueue onAdvanceTask={advanceTask} tasks={state.tasks} />
+            <SignalDetail
+              categories={signalCategories}
+              onDelete={deleteSignal}
+              onSave={saveSignal}
+              signal={selectedSignal}
+              trackedSkills={trackedSkills}
+            />
+            <ProjectQueue
+              onAdvanceTask={advanceTask}
+              onDeleteTask={deleteTask}
+              onRenameTask={renameTask}
+              tasks={state.tasks}
+            />
             <div className="data-actions">
               <ImportPanel
                 imported={sampleBatchImported}
