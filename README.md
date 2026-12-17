@@ -17,9 +17,9 @@ A short walkthrough of each part of the app is in [docs/demo.md](docs/demo.md).
 ## Features
 
 - **Requirement signals**: a ranked leaderboard with inline bars, filter by category, search skills and evidence, sort by mentions or name, and add a mention when a skill shows up again.
-- **Selected signal detail**: click a skill to see its full evidence and project angle in the side column.
+- **Selected signal detail**: click a skill to see its full evidence and project angle in the side column. Edit signal changes its skill, category, evidence or project angle and keeps its mentions; Delete signal removes it after a confirmation.
 - **Reference profiles**: sample product profiles with their technical needs, a fit rating, and a note on what is missing.
-- **Build queue**: tasks move from Next to In progress to Done and can be reopened. The summary beside the title counts closed tasks.
+- **Build queue**: tasks move from Next to In progress to Done and can be reopened, renamed in place, or deleted after a confirmation. The summary beside the title counts closed tasks.
 - **Sample batch import**: merges three sample requirements once. Skills that are already tracked get one more mention and keep the text you wrote.
 - **Add signal form**: inline validation for empty fields and for skills that are already tracked.
 - **Connection states**: Ready, Loading, Empty, and Error views for a remote source. These are sample states; the app makes no network requests.
@@ -73,11 +73,12 @@ flowchart LR
 ```text
 shared/signaldesk.ts       Domain types and sample data
 src/App.tsx                Page layout, derived values, and event handlers
-src/components/            Presentational components and the signal form
+src/components/            Presentational components, the signal form and the shared signal fields
 src/state/                 Reducer, storage, snapshot import, and their unit tests
 src/utils/pluralize.ts     Singular/plural count formatting, with its own test
 src/styles/tokens.css      Design tokens (color, type, radius)
 src/App.test.tsx           Behavior tests through the UI
+src/EditDelete.test.tsx    Editing and deleting signals and tasks
 src/App.a11y.test.tsx      axe checks for the main screen states
 scripts/                   Screenshot capture
 docs/                      Walkthrough and screenshots
@@ -85,13 +86,13 @@ docs/                      Walkthrough and screenshots
 
 ## Testing
 
-Vitest and React Testing Library cover user-facing behavior: filtering, search, sorting, form validation, the build queue, sample batch import, snapshot export and import, reset, live-region announcements, and recovery from corrupted `localStorage` data. The reducer, storage module and snapshot parser have separate unit tests for edge cases (duplicate imports, unknown enum values, id generation, refused snapshot files). axe-core checks the main screen states for accessibility violations.
+Vitest and React Testing Library cover user-facing behavior: filtering, search, sorting, form validation, editing and deleting signals and tasks (including focus after each action), the build queue, sample batch import, snapshot export and import, reset, live-region announcements, and recovery from corrupted `localStorage` data. The reducer, storage module and snapshot parser have separate unit tests for edge cases (duplicate imports, unknown enum values, id generation, refused edits, refused snapshot files). axe-core checks the main screen states for accessibility violations.
 
 ```bash
 npm test
 ```
 
-58 tests across 8 files. Run `npm run lint` for static checks (oxlint, including jsx-a11y rules).
+77 tests across 9 files. Run `npm run lint` for static checks (oxlint, including jsx-a11y rules).
 
 ## Deployment
 
@@ -118,7 +119,7 @@ npx vite preview --base /jobpulse/
 
 - Let users add and edit reference profiles instead of starting from the sample set.
 - Extract the reusable UI pieces into a separate component library.
-- Let users rename or delete individual signals and tasks.
+- Undo for a deleted signal or task, instead of only a confirmation before it.
 
 ## License
 

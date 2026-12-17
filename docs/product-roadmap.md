@@ -13,5 +13,4 @@ This note keeps SignalDesk's product direction close to the codebase so future c
 
 1. Capture fresh screenshots after visual changes.
 2. Extract repeated controls into a small component library once patterns stabilize.
-3. Add optional import/export schema validation for safer JSON handoff.
-4. Let users rename or delete individual signals and tasks.
+3. Undo for a deleted signal or task, instead of only a confirmation before it.

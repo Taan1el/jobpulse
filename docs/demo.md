@@ -35,6 +35,15 @@ The side column shows the selected signal's evidence and project angle, and
 the build queue below it. Each task shows its status and a button for the
 next step: Start, Complete, or Reopen.
 
+- **Edit signal** turns the selected signal into a form with its skill,
+  category, evidence and project angle. The mention count stays as it is. A
+  skill another signal already tracks is refused; changing only the case of
+  its own skill is fine.
+- **Delete signal** asks first, then selects the signal with the most
+  mentions. Delete every signal and the board says how to add one again.
+- **Rename** opens the task title in place; **Delete** removes the task after
+  a confirmation. Both keep the other tasks and their status.
+
 ## 6. Import, Export, and Reset
 
 - **Import sample batch** merges three sample requirements once. Importing

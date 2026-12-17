@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Edit signal and Delete signal in the selected signal panel. Editing changes the skill, category, evidence and project angle, keeps the mention count, and refuses a blank field or a skill another signal already tracks. Deleting asks first and then selects the signal with the most mentions.
+- Rename and Delete on every build order task. Renaming happens in place and keeps the status; deleting asks first.
+- A board with no signals left says how to add one, instead of suggesting a different search.
 - Import JSON in the Snapshot section loads a file from Export JSON, or a hand-edited copy, and replaces the signals and build queue after a confirmation. A file that is not JSON, misses a field, uses an unknown category or status, repeats an id or skill, or holds more than 500 entries is refused with a message naming the first problem, and nothing changes.
 - A test that checks every scrollable container is a labelled, focusable region.
 
