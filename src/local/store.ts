@@ -99,7 +99,7 @@ function restore(record: StoredWorkspace) {
   }
   const result = parseState(record.state)
   if (!result.ok) {
-    throw new SavedWorkspaceError(unreadableMessage(result.error))
+    throw new SavedWorkspaceError(unreadableMessage(result.error.replace(/\.$/, '')))
   }
   return { workspace: result.state, unbacked: record.unbacked === true }
 }
@@ -108,19 +108,21 @@ function toRecord(workspace: SignalDeskState, unbacked: boolean): StoredWorkspac
   return { version: 2, state: workspace, unbacked }
 }
 
-async function readAll() {
+// ready is false while the first load is still moving old data, so the page
+// does not flash the sample data before it shows the workspace.
+async function readAll(ready = true) {
   const [mode, saved] = await Promise.all([loadMode(), loadWorkspace<StoredWorkspace>()])
 
   if (!saved) {
     revision = 0
-    publish({ ready: true, mode, workspace: emptyState(), saved: false, unbacked: false })
+    publish({ ready, mode, workspace: emptyState(), saved: false, unbacked: false })
     return
   }
 
   const restored = restore(saved.data)
   revision = saved.revision
   publish({
-    ready: true,
+    ready,
     mode,
     workspace: restored.workspace,
     saved: true,
@@ -140,7 +142,7 @@ async function moveLegacyData() {
   }
   if (legacy.status === 'unreadable') {
     publish({
-      notice: `Data saved by an earlier version could not be read (${legacy.reason}). It was left in this browser untouched.`,
+      notice: `Data saved by an earlier version could not be read (${legacy.reason.replace(/\.$/, '')}). It was left in this browser untouched.`,
     })
     return
   }
@@ -185,7 +187,7 @@ function follow() {
 export function initializeStore() {
   initialization ??= (async () => {
     try {
-      await readAll()
+      await readAll(false)
     } catch (error) {
       if (error instanceof SavedWorkspaceError) {
         // The saved workspace stays untouched until the person clears or replaces it.
@@ -203,6 +205,7 @@ export function initializeStore() {
     if (!state.saved) {
       await moveLegacyData()
     }
+    publish({ ready: true })
     stopListening ??= subscribeToOtherTabs(follow)
   })().catch((error: unknown) => {
     initialization = undefined
@@ -268,7 +271,7 @@ export function dispatchWorkspace(action: SignalDeskAction) {
     return
   }
   const next = signalDeskReducer(state.workspace, action)
-  if (next === state.workspace && state.mode === 'workspace') {
+  if (next === state.workspace) {
     return
   }
   const switching = state.mode !== 'workspace'

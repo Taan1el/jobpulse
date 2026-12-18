@@ -126,6 +126,19 @@ describe('SignalDesk accessibility', () => {
     expect(await findViolations(container)).toEqual([])
   }, 15000)
 
+  it('has no axe violations with the backup reminder and a notice showing', async () => {
+    const user = userEvent.setup()
+    const { container } = await renderApp()
+
+    await user.selectOptions(screen.getByLabelText('Data source'), 'workspace')
+    await user.type(screen.getByLabelText('Name'), 'Dark mode')
+    await user.type(screen.getByLabelText('Evidence'), 'Asked twice.')
+    await user.click(screen.getByRole('button', { name: 'Save signal' }))
+    await screen.findByText(/Changes are saved in this browser only/)
+
+    expect(await findViolations(container)).toEqual([])
+  }, 15000)
+
   it('has no axe violations when the saved workspace cannot be read', async () => {
     await saveWorkspace({ version: 9, state: null, unbacked: false }, { mode: 'workspace' })
     await saveMode('workspace')

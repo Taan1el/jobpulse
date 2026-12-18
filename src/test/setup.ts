@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { resetStoreForTests, settleStore } from '../local/store'
+
+// Reading IndexedDB takes a moment when several test files run at once.
+configure({ asyncUtilTimeout: 4000 })
 
 // Every test starts with an empty IndexedDB, an empty localStorage and a store
 // that has not read either yet.

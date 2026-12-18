@@ -89,8 +89,10 @@ describe('Workspace file import', () => {
     expect(screen.getByRole('button', { name: 'Rust + WebAssembly' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'React + TypeScript' })).not.toBeInTheDocument()
     expect(screen.getByText('Ship the wasm parser')).toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Notifications' })).toHaveTextContent(
-      'Imported signals.json: 1 signal, 1 task',
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Notifications' })).toHaveTextContent(
+        'Imported signals.json: 1 signal, 1 task',
+      ),
     )
 
     const saved = await loadWorkspace<{ state: typeof validSnapshot; unbacked: boolean }>()
@@ -182,8 +184,10 @@ describe('Workspace file import', () => {
     chooseFile(snapshotFile(legacySnapshot, 'older.json'))
 
     expect(await screen.findByRole('button', { name: 'Accessibility' })).toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Notifications' })).toHaveTextContent(
-      'Imported older.json (older format, converted): 1 signal, 1 task',
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Notifications' })).toHaveTextContent(
+        'Imported older.json (older format, converted): 1 signal, 1 task',
+      ),
     )
     expect(screen.getByText('Add focus styles.')).toBeInTheDocument()
   })
