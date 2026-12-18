@@ -4,9 +4,9 @@ This note keeps SignalDesk's product direction close to the codebase so future c
 
 ## Current Product Focus
 
-- Keep the app frontend-first with local persistence.
-- Maintain a clear reference matrix for reusable dashboard, API, and delivery patterns.
-- Keep REST-style UI states visible without adding unnecessary backend complexity.
+- Keep the app frontend-first and local-first: no server, no account, data stays in the browser.
+- Keep every rank explainable: the formula on each row must multiply out to the score shown.
+- Keep import and export lossless, with specific messages when a file is refused.
 - Preserve strong tests, responsive polish, GitHub Actions checks, screenshots, and concise setup docs.
 
 ## Improvement Backlog
