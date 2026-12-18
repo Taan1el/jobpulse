@@ -1,0 +1,359 @@
+import { emptyState, initialState, type SignalDeskState } from '../../shared/signaldesk'
+import { parseState } from '../state/migrate'
+import { signalDeskReducer, type SignalDeskAction } from '../state/signalDeskReducer'
+import { readLegacyState, removeLegacyState } from '../state/storage'
+import {
+  clearWorkspace,
+  loadMode,
+  loadWorkspace,
+  saveMode,
+  saveWorkspace,
+  SavedWorkspaceError,
+  subscribeToOtherTabs,
+  WorkspaceConflictError,
+  resetWorkspaceDatabase,
+  type WorkspaceMode,
+} from './workspace'
+
+export type { WorkspaceMode } from './workspace'
+
+// What is saved in the workspace record. unbacked is true while the saved
+// data has changes that no exported file holds, and drives the backup reminder.
+type StoredWorkspace = {
+  version: 2
+  state: unknown
+  unbacked: boolean
+}
+
+export type StoreState = {
+  ready: boolean
+  mode: WorkspaceMode
+  // The sample data is kept in memory only; Reset sample data restores it.
+  sample: SignalDeskState
+  workspace: SignalDeskState
+  // A workspace record with data is saved in this browser.
+  saved: boolean
+  unbacked: boolean
+  // Set when the saved workspace exists but cannot be read.
+  unreadable: boolean
+  notice: string
+  error: string
+}
+
+function freshState(): StoreState {
+  return {
+    ready: false,
+    mode: 'sample',
+    sample: initialState,
+    workspace: emptyState(),
+    saved: false,
+    unbacked: false,
+    unreadable: false,
+    notice: '',
+    error: '',
+  }
+}
+
+let state = freshState()
+let revision = 0
+let initialization: Promise<void> | undefined
+let stopListening: (() => void) | undefined
+let writes: Promise<void> = Promise.resolve()
+const listeners = new Set<() => void>()
+// Work started by another tab's save, so tests can wait for it to finish.
+const following = new Set<Promise<void>>()
+
+export function subscribeStore(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** A new object whenever anything changes, so it works with useSyncExternalStore. */
+export function getStoreState() {
+  return state
+}
+
+export function activeState(current: StoreState = state) {
+  return current.mode === 'workspace' ? current.workspace : current.sample
+}
+
+function publish(patch: Partial<StoreState>) {
+  state = { ...state, ...patch }
+  listeners.forEach((listener) => listener())
+}
+
+function describeError(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? error.message : fallback
+}
+
+const unreadableMessage = (detail: string) =>
+  `The workspace saved in this browser cannot be read (${detail}). Clear it to start again, or import a file to replace it.`
+
+function restore(record: StoredWorkspace) {
+  if (!record || typeof record !== 'object' || record.version !== 2) {
+    throw new SavedWorkspaceError(
+      unreadableMessage('it was saved in a format this version does not know'),
+    )
+  }
+  const result = parseState(record.state)
+  if (!result.ok) {
+    throw new SavedWorkspaceError(unreadableMessage(result.error))
+  }
+  return { workspace: result.state, unbacked: record.unbacked === true }
+}
+
+function toRecord(workspace: SignalDeskState, unbacked: boolean): StoredWorkspace {
+  return { version: 2, state: workspace, unbacked }
+}
+
+async function readAll() {
+  const [mode, saved] = await Promise.all([loadMode(), loadWorkspace<StoredWorkspace>()])
+
+  if (!saved) {
+    revision = 0
+    publish({ ready: true, mode, workspace: emptyState(), saved: false, unbacked: false })
+    return
+  }
+
+  const restored = restore(saved.data)
+  revision = saved.revision
+  publish({
+    ready: true,
+    mode,
+    workspace: restored.workspace,
+    saved: true,
+    unbacked: restored.unbacked,
+    unreadable: false,
+  })
+}
+
+// Earlier versions kept the whole state in localStorage. Anything that is not
+// just the untouched sample data moves into the workspace once; the old copy is
+// removed only after the workspace was written.
+async function moveLegacyData() {
+  const legacy = readLegacyState()
+
+  if (legacy.status === 'none') {
+    return
+  }
+  if (legacy.status === 'unreadable') {
+    publish({
+      notice: `Data saved by an earlier version could not be read (${legacy.reason}). It was left in this browser untouched.`,
+    })
+    return
+  }
+
+  const sameAsSample =
+    JSON.stringify(legacy.state.signals) === JSON.stringify(initialState.signals) &&
+    JSON.stringify(legacy.state.tasks) === JSON.stringify(initialState.tasks)
+
+  if (!sameAsSample) {
+    revision = await saveWorkspace(toRecord(legacy.state, true), { mode: 'workspace' })
+    publish({
+      mode: 'workspace',
+      workspace: legacy.state,
+      saved: true,
+      unbacked: true,
+      notice: 'Signals saved by an earlier version were moved into your workspace.',
+    })
+  }
+  removeLegacyState()
+}
+
+async function followOtherTab() {
+  try {
+    const before = revision
+    await readAll()
+    if (revision !== before) {
+      publish({
+        notice:
+          'Another tab changed this workspace. This tab now shows the latest saved version.',
+      })
+    }
+  } catch (error) {
+    publish({ unreadable: true, error: describeError(error, unreadableMessage('unknown problem')) })
+  }
+}
+
+function follow() {
+  const task = followOtherTab().finally(() => following.delete(task))
+  following.add(task)
+}
+
+export function initializeStore() {
+  initialization ??= (async () => {
+    try {
+      await readAll()
+    } catch (error) {
+      if (error instanceof SavedWorkspaceError) {
+        // The saved workspace stays untouched until the person clears or replaces it.
+        publish({
+          ready: true,
+          mode: await loadMode().catch(() => 'sample' as const),
+          unreadable: true,
+          error: error.message,
+        })
+        stopListening ??= subscribeToOtherTabs(follow)
+        return
+      }
+      throw error
+    }
+    if (!state.saved) {
+      await moveLegacyData()
+    }
+    stopListening ??= subscribeToOtherTabs(follow)
+  })().catch((error: unknown) => {
+    initialization = undefined
+    publish({
+      ready: true,
+      error: describeError(
+        error,
+        'Browser storage is unavailable. Your work is kept for this visit only, so export a file before you leave.',
+      ),
+    })
+  })
+  return initialization
+}
+
+function persist(workspace: SignalDeskState, unbacked: boolean) {
+  writes = writes.then(async () => {
+    try {
+      revision = await saveWorkspace(toRecord(workspace, unbacked), {
+        expectedRevision: revision,
+      })
+    } catch (error) {
+      if (error instanceof WorkspaceConflictError) {
+        await readAll().catch(() => undefined)
+        publish({
+          notice:
+            'The workspace changed in another tab, so your last change was not saved. The latest saved version is shown.',
+        })
+        return
+      }
+      publish({
+        error: describeError(
+          error,
+          'The workspace could not be saved in this browser. Export a file to keep your work.',
+        ),
+      })
+    }
+  })
+  return writes
+}
+
+/** Resolves once every save started so far has finished. */
+export function settleWrites() {
+  return writes
+}
+
+/** Resolves once loading, saving and following other tabs have all finished. */
+export async function settleStore() {
+  await Promise.allSettled([initialization, writes, ...following])
+}
+
+/** Applies an action to the data on screen: the sample data or the workspace. */
+export function dispatchActive(action: SignalDeskAction) {
+  if (state.mode === 'sample') {
+    publish({ sample: signalDeskReducer(state.sample, action) })
+    return
+  }
+  dispatchWorkspace(action)
+}
+
+/** Applies an action to the workspace, switching to it first. */
+export function dispatchWorkspace(action: SignalDeskAction) {
+  if (state.unreadable) {
+    return
+  }
+  const next = signalDeskReducer(state.workspace, action)
+  if (next === state.workspace && state.mode === 'workspace') {
+    return
+  }
+  const switching = state.mode !== 'workspace'
+  publish({ mode: 'workspace', workspace: next, saved: true, unbacked: true, notice: '' })
+  if (switching) {
+    void saveMode('workspace').catch(() => undefined)
+  }
+  void persist(next, true)
+}
+
+export async function chooseMode(mode: WorkspaceMode) {
+  await initializeStore()
+  await saveMode(mode)
+  publish({ mode, notice: '' })
+}
+
+/** Replaces the workspace with imported data. The file it came from is the backup. */
+export async function replaceWorkspace(next: SignalDeskState) {
+  await initializeStore()
+  await writes
+  // An explicit import may replace a workspace that cannot be read.
+  revision = await saveWorkspace(toRecord(next, false), { mode: 'workspace' })
+  publish({
+    mode: 'workspace',
+    workspace: next,
+    saved: true,
+    unbacked: false,
+    unreadable: false,
+    error: '',
+    notice: '',
+  })
+}
+
+/** Records that the workspace was written to a file, so the backup reminder goes away. */
+export async function markBackedUp() {
+  await initializeStore()
+  await writes
+  if (!state.saved || state.unreadable || !state.unbacked) {
+    return
+  }
+  try {
+    revision = await saveWorkspace(toRecord(state.workspace, false), {
+      expectedRevision: revision,
+    })
+    publish({ unbacked: false })
+  } catch (error) {
+    if (error instanceof WorkspaceConflictError) {
+      await readAll().catch(() => undefined)
+    }
+    throw error
+  }
+}
+
+export async function removeWorkspace() {
+  await initializeStore()
+  await writes
+  revision = await clearWorkspace()
+  publish({
+    workspace: emptyState(),
+    saved: false,
+    unbacked: false,
+    unreadable: false,
+    error: '',
+    notice: '',
+  })
+}
+
+export function resetSample() {
+  publish({ sample: initialState })
+}
+
+export function dismissNotice() {
+  if (state.notice) {
+    publish({ notice: '' })
+  }
+}
+
+/** Test helper: forgets everything this module holds so a test starts clean. */
+export function resetStoreForTests() {
+  stopListening?.()
+  stopListening = undefined
+  initialization = undefined
+  writes = Promise.resolve()
+  revision = 0
+  state = freshState()
+  resetWorkspaceDatabase()
+  listeners.forEach((listener) => listener())
+}
