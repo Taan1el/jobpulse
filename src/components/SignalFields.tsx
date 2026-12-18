@@ -22,8 +22,8 @@ type SignalFieldsProps = {
   onChange: (values: NewSignal) => void
 }
 
-// The skill, category, evidence and project angle fields, shared by the form
-// that adds a signal and the one that edits the selected signal.
+// The name, category, evidence and next step fields, shared by the form that
+// adds a signal and the one that edits the selected signal.
 export function SignalFields({
   idPrefix,
   categories,
@@ -32,10 +32,10 @@ export function SignalFields({
   onChange,
 }: SignalFieldsProps) {
   const ids = {
-    skill: `${idPrefix}-skill-input`,
+    name: `${idPrefix}-name-input`,
     category: `${idPrefix}-category-select`,
     evidence: `${idPrefix}-evidence-input`,
-    projectAngle: `${idPrefix}-angle-input`,
+    nextStep: `${idPrefix}-next-step-input`,
   }
   const errorId = (field: SignalTextField) => `${ids[field]}-error`
   const errorProps = (field: SignalTextField) => ({
@@ -46,17 +46,17 @@ export function SignalFields({
   return (
     <>
       <div className="form-group">
-        <label htmlFor={ids.skill}>Skill</label>
+        <label htmlFor={ids.name}>Name</label>
         <input
-          {...errorProps('skill')}
-          id={ids.skill}
-          name="skill"
-          onChange={(event) => onChange({ ...values, skill: event.target.value })}
-          placeholder="GraphQL, Prisma, CI, Accessibility..."
+          {...errorProps('name')}
+          id={ids.name}
+          name="name"
+          onChange={(event) => onChange({ ...values, name: event.target.value })}
+          placeholder="Slow checkout, dark mode, weekly report..."
           required
-          value={values.skill}
+          value={values.name}
         />
-        <FieldError id={errorId('skill')} message={errors.skill} />
+        <FieldError id={errorId('name')} message={errors.name} />
       </div>
 
       <div className="form-group">
@@ -64,9 +64,7 @@ export function SignalFields({
         <select
           id={ids.category}
           name="category"
-          onChange={(event) =>
-            onChange({ ...values, category: event.target.value as SignalCategory })
-          }
+          onChange={(event) => onChange({ ...values, category: event.target.value })}
           value={values.category}
         >
           {categories.map((category) => (
@@ -84,7 +82,7 @@ export function SignalFields({
           id={ids.evidence}
           name="evidence"
           onChange={(event) => onChange({ ...values, evidence: event.target.value })}
-          placeholder="Where it appeared and why it matters"
+          placeholder="Where it came up and why it matters"
           required
           value={values.evidence}
         />
@@ -92,17 +90,16 @@ export function SignalFields({
       </div>
 
       <div className="form-group">
-        <label htmlFor={ids.projectAngle}>Project angle</label>
+        <label htmlFor={ids.nextStep}>Next step (optional)</label>
         <textarea
-          {...errorProps('projectAngle')}
-          id={ids.projectAngle}
-          name="projectAngle"
-          onChange={(event) => onChange({ ...values, projectAngle: event.target.value })}
-          placeholder="A project that would use this skill"
-          required
-          value={values.projectAngle}
+          {...errorProps('nextStep')}
+          id={ids.nextStep}
+          name="nextStep"
+          onChange={(event) => onChange({ ...values, nextStep: event.target.value })}
+          placeholder="What you would do about it"
+          value={values.nextStep}
         />
-        <FieldError id={errorId('projectAngle')} message={errors.projectAngle} />
+        <FieldError id={errorId('nextStep')} message={errors.nextStep} />
       </div>
     </>
   )

@@ -1,35 +1,31 @@
 import type { NewSignal } from '../state/signalDeskReducer'
 
-export type SignalTextField = 'skill' | 'evidence' | 'projectAngle'
+export type SignalTextField = 'name' | 'evidence' | 'nextStep'
 export type SignalFieldErrors = Partial<Record<SignalTextField, string>>
 
-export const signalTextFields: SignalTextField[] = ['skill', 'evidence', 'projectAngle']
+export const signalTextFields: SignalTextField[] = ['name', 'evidence', 'nextStep']
 
-// takenSkills are the skills the signal may not use: every tracked skill when
-// adding, every other signal's skill when editing.
+// takenNames are the names the signal may not use: every tracked name when
+// adding, every other signal's name when editing. The next step is optional.
 export function validateSignal(
   values: NewSignal,
-  takenSkills: string[],
-  duplicateMessage: (skill: string) => string,
+  takenNames: string[],
+  duplicateMessage: (name: string) => string,
 ): SignalFieldErrors {
   const errors: SignalFieldErrors = {}
-  const skill = values.skill.trim()
-  const taken = takenSkills.some(
-    (takenSkill) => takenSkill.toLowerCase() === skill.toLowerCase(),
+  const name = values.name.trim()
+  const taken = takenNames.some(
+    (takenName) => takenName.trim().toLowerCase() === name.toLowerCase(),
   )
 
-  if (!skill) {
-    errors.skill = 'Enter the skill or requirement.'
+  if (!name) {
+    errors.name = 'Enter a name for the signal.'
   } else if (taken) {
-    errors.skill = duplicateMessage(skill)
+    errors.name = duplicateMessage(name)
   }
 
   if (!values.evidence.trim()) {
-    errors.evidence = 'Describe where the requirement appeared.'
-  }
-
-  if (!values.projectAngle.trim()) {
-    errors.projectAngle = 'Describe how a project could use it.'
+    errors.evidence = 'Describe where the signal came up.'
   }
 
   return errors
@@ -37,10 +33,10 @@ export function validateSignal(
 
 export function trimSignal(values: NewSignal): NewSignal {
   return {
-    skill: values.skill.trim(),
+    name: values.name.trim(),
     category: values.category,
     evidence: values.evidence.trim(),
-    projectAngle: values.projectAngle.trim(),
+    nextStep: values.nextStep.trim(),
   }
 }
 

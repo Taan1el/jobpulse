@@ -5,6 +5,9 @@ import { FieldError } from './SignalFields'
 
 type ProjectQueueProps = {
   tasks: ProjectTask[]
+  signalCount: number
+  // Adds tasks for the top-ranked signals; the app says what it added.
+  onQueueTop: (count: number) => void
   onAdvanceTask: (taskId: number) => void
   onRenameTask: (taskId: number, title: string) => void
   // Asks for confirmation and returns whether the task was deleted.
@@ -22,6 +25,8 @@ type FocusTarget = { kind: 'rename'; taskId: number } | { kind: 'heading' }
 
 export function ProjectQueue({
   tasks,
+  signalCount,
+  onQueueTop,
   onAdvanceTask,
   onRenameTask,
   onDeleteTask,
@@ -29,6 +34,7 @@ export function ProjectQueue({
   const [renamingId, setRenamingId] = useState<number>()
   const [title, setTitle] = useState('')
   const [showError, setShowError] = useState(false)
+  const [topCount, setTopCount] = useState('3')
   // Set by an event handler, applied once the next render has the element.
   const focusTarget = useRef<FocusTarget | undefined>(undefined)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -94,6 +100,33 @@ export function ProjectQueue({
       <h3 className="panel-heading" id="queue-heading" ref={headingRef} tabIndex={-1}>
         Build order
       </h3>
+      <form
+        aria-label="Queue top signals"
+        className="queue-top"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          const count = Math.floor(Number(topCount))
+          if (count >= 1 && count <= 10) {
+            onQueueTop(count)
+          }
+        }}
+      >
+        <div className="form-group">
+          <label htmlFor="queue-top-count">Top signals to queue</label>
+          <input
+            id="queue-top-count"
+            max={10}
+            min={1}
+            onChange={(event) => setTopCount(event.target.value)}
+            type="number"
+            value={topCount}
+          />
+        </div>
+        <button className="btn btn-secondary" disabled={signalCount === 0} type="submit">
+          Queue top signals
+        </button>
+      </form>
       {tasks.length === 0 ? (
         <p className="queue-empty">No tasks in the build order.</p>
       ) : (

@@ -12,8 +12,8 @@ export function SummaryGrid({
   closedTaskCount,
 }: SummaryGridProps) {
   const metrics = [
-    { label: pluralize(signalCount, 'tracked skill'), value: signalCount },
-    { label: pluralize(totalMentions, 'signal mention'), value: totalMentions },
+    { label: pluralize(signalCount, 'signal'), value: signalCount },
+    { label: pluralize(totalMentions, 'mention'), value: totalMentions },
     { label: pluralize(closedTaskCount, 'task') + ' closed', value: closedTaskCount },
   ]
 

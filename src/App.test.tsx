@@ -1,37 +1,52 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { settleWrites } from './local/store'
+import { loadWorkspace } from './local/workspace'
+import { renderApp } from './test/renderApp'
 
 describe('SignalDesk', () => {
-  beforeEach(() => {
-    window.localStorage.clear()
-  })
-
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
   })
 
-  it('shows reference profiles and the build queue', () => {
-    render(<App />)
+  it('shows the sample reference sets and the build queue', async () => {
+    await renderApp()
 
     expect(screen.getByRole('heading', { name: 'SignalDesk' })).toBeInTheDocument()
     expect(screen.getByText('Operations Tracker')).toBeInTheDocument()
-    expect(
-      screen.getByText('Full-stack dashboard profile'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Full-stack dashboard profile')).toBeInTheDocument()
+    expect(screen.getByText('High relevance')).toBeInTheDocument()
     expect(screen.getByText('Write component tests')).toBeInTheDocument()
   })
 
-  it('filters requirement signals by category', async () => {
+  it('shows no connection states, since nothing is fetched', async () => {
+    await renderApp()
+
+    expect(screen.queryByText(/connection state/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Loading' })).not.toBeInTheDocument()
+  })
+
+  it('states the scope and where the data stays', async () => {
+    await renderApp()
+
+    expect(
+      screen.getByText(/Your data stays in this browser: nothing is uploaded\./),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/it does not collect anything for you/),
+    ).toBeInTheDocument()
+  })
+
+  it('filters signals by category', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
     await user.click(screen.getByRole('button', { name: 'Backend' }))
 
-    const signalList = screen.getByLabelText('Filtered requirement signals')
+    const signalList = screen.getByLabelText('Ranked signals')
 
     expect(within(signalList).getByText('REST integration')).toBeInTheDocument()
     expect(within(signalList).queryByText('React + TypeScript')).not.toBeInTheDocument()
@@ -41,113 +56,114 @@ describe('SignalDesk', () => {
     )
   })
 
-  it('adds a new technical signal and saves it locally', async () => {
+  it('shows the formula behind each rank', async () => {
+    await renderApp()
+
+    const signalList = screen.getByLabelText('Ranked signals')
+
+    // Frontend weighs 1.1 in the sample data, so 9 mentions score 9.9.
+    expect(
+      within(signalList).getByText('9 mentions x weight 1.1 x recency 1 = 9.9'),
+    ).toBeInTheDocument()
+    expect(
+      within(signalList).getByText('7 mentions x weight 1 x recency 1 = 7'),
+    ).toBeInTheDocument()
+  })
+
+  it('adds a new signal to the sample data without saving it', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
-    await user.type(screen.getByLabelText('Skill'), 'Accessibility')
+    await user.type(screen.getByLabelText('Name'), 'Accessibility')
     await user.selectOptions(screen.getByLabelText('Category'), 'Quality')
     await user.type(
       screen.getByLabelText('Evidence'),
       'Frontend reviews mention accessible interfaces and semantic markup.',
     )
-    await user.type(
-      screen.getByLabelText('Project angle'),
-      'Add keyboard-friendly controls and screen-reader labels.',
-    )
     await user.click(screen.getByRole('button', { name: 'Save signal' }))
 
-    expect(screen.getByText('Accessibility')).toBeInTheDocument()
-    expect(window.localStorage.getItem('signaldesk-state-v1')).toContain(
-      'Accessibility',
-    )
+    expect(
+      within(screen.getByLabelText('Ranked signals')).getByText('Accessibility'),
+    ).toBeInTheDocument()
+    await settleWrites()
+    expect(await loadWorkspace()).toBeNull()
+  })
+
+  it('saves a signal added in the workspace in IndexedDB', async () => {
+    const user = userEvent.setup()
+
+    await renderApp()
+    await user.selectOptions(screen.getByLabelText('Data source'), 'workspace')
+    await screen.findByText('No signals yet')
+
+    await user.type(screen.getByLabelText('Name'), 'Dark mode')
+    await user.type(screen.getByLabelText('Evidence'), 'Asked for twice this week.')
+    await user.click(screen.getByRole('button', { name: 'Save signal' }))
+
+    expect(
+      within(screen.getByLabelText('Ranked signals')).getByText('Dark mode'),
+    ).toBeInTheDocument()
+    await settleWrites()
+    const saved = await loadWorkspace<{ state: { signals: Array<{ name: string }> } }>()
+    expect(saved?.data.state.signals.map((signal) => signal.name)).toEqual(['Dark mode'])
   })
 
   it('shows inline errors instead of saving an incomplete signal', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
-    await user.type(screen.getByLabelText('Skill'), '   ')
+    await user.type(screen.getByLabelText('Name'), '   ')
     await user.click(screen.getByRole('button', { name: 'Save signal' }))
 
-    const skillInput = screen.getByLabelText('Skill')
+    const nameInput = screen.getByLabelText('Name')
 
-    expect(skillInput).toHaveFocus()
-    expect(skillInput).toHaveAttribute('aria-invalid', 'true')
-    expect(skillInput).toHaveAccessibleDescription('Enter the skill or requirement.')
+    expect(nameInput).toHaveFocus()
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(nameInput).toHaveAccessibleDescription('Enter a name for the signal.')
     expect(screen.getByLabelText('Evidence')).toHaveAccessibleDescription(
-      'Describe where the requirement appeared.',
+      'Describe where the signal came up.',
     )
     expect(screen.getByText('Showing 5 of 5 signals')).toBeInTheDocument()
 
-    await user.type(skillInput, 'GraphQL')
+    await user.type(nameInput, 'GraphQL')
 
-    expect(skillInput).not.toHaveAttribute('aria-invalid')
+    expect(nameInput).not.toHaveAttribute('aria-invalid')
   })
 
-  it('points to Add mention when the skill is already tracked', async () => {
+  it('does not require a next step', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
-    await user.type(screen.getByLabelText('Skill'), 'rest integration')
-    await user.type(screen.getByLabelText('Evidence'), 'Seen in another project note.')
-    await user.type(screen.getByLabelText('Project angle'), 'Nothing new to build.')
+    await user.type(screen.getByLabelText('Name'), 'GraphQL')
+    await user.type(screen.getByLabelText('Evidence'), 'Came up in two notes.')
     await user.click(screen.getByRole('button', { name: 'Save signal' }))
 
-    expect(screen.getByLabelText('Skill')).toHaveAccessibleDescription(
-      '"rest integration" is already tracked. Use "Add mention" on its card instead.',
+    expect(screen.getByText('Showing 6 of 6 signals')).toBeInTheDocument()
+  })
+
+  it('points to Add mention when the name is already tracked', async () => {
+    const user = userEvent.setup()
+
+    await renderApp()
+
+    await user.type(screen.getByLabelText('Name'), 'rest integration')
+    await user.type(screen.getByLabelText('Evidence'), 'Seen in another project note.')
+    await user.click(screen.getByRole('button', { name: 'Save signal' }))
+
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(
+      '"rest integration" is already tracked. Use "Add mention" on its row instead.',
     )
     expect(screen.getByText('Showing 5 of 5 signals')).toBeInTheDocument()
-  })
-
-  it('switches between connection states', async () => {
-    const user = userEvent.setup()
-
-    render(<App />)
-
-    expect(screen.getByText('Signal batch synced')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Error' }))
-
-    expect(screen.getByText('Source unavailable')).toBeInTheDocument()
-    expect(screen.getByText(/Last local snapshot/)).toBeInTheDocument()
-  })
-
-  it('imports a sample signal batch into local planning data', async () => {
-    const user = userEvent.setup()
-
-    render(<App />)
-
-    await user.click(screen.getByRole('button', { name: 'Import sample batch' }))
-
-    expect(screen.getByText('Accessibility')).toBeInTheDocument()
-    expect(screen.getByText('Responsive dashboards')).toBeInTheDocument()
-    expect(window.localStorage.getItem('signaldesk-state-v1')).toContain(
-      'Responsive dashboards',
-    )
-  })
-
-  it('imports the sample batch only once', async () => {
-    const user = userEvent.setup()
-
-    render(<App />)
-
-    await user.click(screen.getByRole('button', { name: 'Import sample batch' }))
-
-    expect(screen.getByRole('button', { name: 'Sample batch imported' })).toBeDisabled()
-    expect(screen.getByRole('status', { name: 'Notifications' })).toHaveTextContent(
-      'Imported sample batch: 3 new, 0 already tracked',
-    )
   })
 
   it('moves a task through the build queue', async () => {
     const user = userEvent.setup()
     const task = 'Deploy a preview build'
 
-    render(<App />)
+    await renderApp()
 
     await user.click(screen.getByRole('button', { name: `Start: ${task}` }))
 
@@ -167,36 +183,44 @@ describe('SignalDesk', () => {
     ).toBeInTheDocument()
   })
 
-  it('exports the current signals as JSON', async () => {
+  it('queues the top signals in rank order and skips ones already queued', async () => {
     const user = userEvent.setup()
-    const createObjectUrl = vi
-      .spyOn(URL, 'createObjectURL')
-      .mockReturnValue('blob:signaldesk')
-    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(
-      () => undefined,
+
+    await renderApp()
+
+    await user.clear(screen.getByLabelText('Top signals to queue'))
+    await user.type(screen.getByLabelText('Top signals to queue'), '2')
+    await user.click(screen.getByRole('button', { name: 'Queue top signals' }))
+
+    const queue = screen.getByRole('region', { name: 'Build order' })
+    const titles = within(queue)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent)
+
+    expect(titles.slice(-2)).toEqual([
+      'Build an interactive dashboard with typed components and state.',
+      'Show clean loading, error, empty, and saved states around data flows.',
+    ])
+    expect(screen.getByRole('status', { name: 'Notifications' })).toHaveTextContent(
+      'Queued 2 tasks from the top 2, in rank order',
     )
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => undefined)
 
-    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Queue top signals' }))
 
-    await user.click(screen.getByRole('button', { name: 'Export JSON' }))
-
-    expect(createObjectUrl).toHaveBeenCalledTimes(1)
-    expect(click).toHaveBeenCalledTimes(1)
-    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:signaldesk')
+    expect(screen.getByRole('status', { name: 'Notifications' })).toHaveTextContent(
+      'The top 2 signals already have open tasks',
+    )
+    expect(within(queue).getAllByRole('heading', { level: 3 })).toHaveLength(titles.length)
   })
 
   it('filters signals using the live search input', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
-    const searchInput = screen.getByLabelText('Search skills & requirements')
-    await user.type(searchInput, 'testing')
+    await user.type(screen.getByLabelText('Search signals'), 'testing')
 
-    const signalList = screen.getByLabelText('Filtered requirement signals')
+    const signalList = screen.getByLabelText('Ranked signals')
     expect(within(signalList).getByText('Testing and linting')).toBeInTheDocument()
     expect(within(signalList).queryByText('React + TypeScript')).not.toBeInTheDocument()
   })
@@ -204,89 +228,78 @@ describe('SignalDesk', () => {
   it('shows an empty state when search query matches nothing', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
-    const searchInput = screen.getByLabelText('Search skills & requirements')
-    await user.type(searchInput, 'NonExistentSkillXYZ')
+    await user.type(screen.getByLabelText('Search signals'), 'NonExistentSignalXYZ')
 
-    expect(screen.getByText('No matching requirement signals')).toBeInTheDocument()
-    expect(
-      screen.getByText(/Try adjusting your search query/),
-    ).toBeInTheDocument()
+    expect(screen.getByText('No matching signals')).toBeInTheDocument()
+    expect(screen.getByText(/Try adjusting your search query/)).toBeInTheDocument()
   })
 
   it('sorts signals alphabetically when selected', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
-    const sortSelect = screen.getByLabelText('Sort by')
-    await user.selectOptions(sortSelect, 'alphabetical')
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'alphabetical')
 
-    const table = screen.getByLabelText('Filtered requirement signals')
-    const skillButtons = within(table).getAllByRole('button', {
+    const table = screen.getByLabelText('Ranked signals')
+    const nameButtons = within(table).getAllByRole('button', {
       name: (accessibleName) => !accessibleName.startsWith('Add mention'),
     })
 
-    expect(skillButtons[0]).toHaveTextContent('Component systems')
+    expect(nameButtons[0]).toHaveTextContent('Component systems')
+  })
+
+  it('keeps each signal at its overall rank when the list is sorted differently', async () => {
+    const user = userEvent.setup()
+
+    await renderApp()
+
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'alphabetical')
+
+    const row = screen.getByRole('button', { name: 'Component systems' }).closest('tr')
+    // 4 mentions x 1.1 = 4.4, below Testing and linting at 5.
+    expect(row).toHaveTextContent(/^5/)
   })
 
   it('resets demo data back to default baseline', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
 
-    render(<App />)
+    await renderApp()
 
-    // Add mention to change state; React + TypeScript is the strongest
-    // signal, so it starts selected in the side detail panel.
-    const addMentionBtn = screen.getByRole('button', {
-      name: 'Add mention for React + TypeScript',
-    })
-    await user.click(addMentionBtn)
+    // React + TypeScript is the strongest signal, so it starts selected.
+    await user.click(screen.getByRole('button', { name: 'Add mention for React + TypeScript' }))
     expect(screen.getByText('10 mentions')).toBeInTheDocument()
 
-    // Click reset in the demo bar
     await user.click(screen.getByRole('button', { name: 'Reset sample data' }))
 
-    // Baseline mentions for React + TypeScript is 9
     expect(screen.getByText('9 mentions')).toBeInTheDocument()
   })
 
   it('announces actions through a status region that stays mounted', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
     const notifications = screen.getByRole('status', { name: 'Notifications' })
     expect(notifications).toBeEmptyDOMElement()
 
-    await user.click(
-      screen.getByRole('button', { name: 'Add mention for React + TypeScript' }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Add mention for React + TypeScript' }))
 
-    expect(notifications).toHaveTextContent(
-      'Incremented mentions for React + TypeScript',
-    )
+    expect(notifications).toHaveTextContent('Incremented mentions for React + TypeScript')
   })
 
   it('reports how many signals match the current filters', async () => {
     const user = userEvent.setup()
 
-    render(<App />)
+    await renderApp()
 
     expect(screen.getByText('Showing 5 of 5 signals')).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Search skills & requirements'), 'testing')
+    await user.type(screen.getByLabelText('Search signals'), 'testing')
 
     expect(screen.getByText('Showing 1 of 5 signals')).toBeInTheDocument()
-  })
-
-  it('handles corrupted localStorage data without crashing', () => {
-    window.localStorage.setItem('signaldesk-state-v1', '{invalid-json')
-
-    render(<App />)
-
-    expect(screen.getByRole('heading', { name: 'SignalDesk' })).toBeInTheDocument()
-    expect(screen.getAllByText('React + TypeScript').length).toBeGreaterThanOrEqual(1)
   })
 })

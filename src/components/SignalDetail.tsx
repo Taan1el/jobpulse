@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SignalCategory, WorkSignal } from '../../shared/signaldesk'
+import type { ScoreBreakdown } from '../state/scoring'
 import type { NewSignal } from '../state/signalDeskReducer'
 import { formatCount } from '../utils/pluralize'
 import { SignalFields } from './SignalFields'
@@ -8,22 +9,24 @@ import { focusFirstInvalid, trimSignal, validateSignal } from './signalValidatio
 
 type SignalDetailProps = {
   signal?: WorkSignal
+  breakdown?: ScoreBreakdown
   categories: SignalCategory[]
-  // Every tracked skill; the edited signal's own skill is left out here.
-  trackedSkills: string[]
+  // Every tracked name; the edited signal's own name is left out here.
+  trackedNames: string[]
   onSave: (signalId: number, signal: NewSignal) => void
   // Asks for confirmation and returns whether the signal was deleted.
   onDelete: (signal: WorkSignal) => boolean
 }
 
-type FocusTarget = 'heading' | 'edit' | 'skill'
+type FocusTarget = 'heading' | 'edit' | 'name'
 
-const usedByAnother = (skill: string) => `Another signal already tracks "${skill}".`
+const usedByAnother = (name: string) => `Another signal already tracks "${name}".`
 
 export function SignalDetail({
   signal,
+  breakdown,
   categories,
-  trackedSkills,
+  trackedNames,
   onSave,
   onDelete,
 }: SignalDetailProps) {
@@ -39,11 +42,11 @@ export function SignalDetail({
   const formRef = useRef<HTMLFormElement>(null)
 
   const editing = signal !== undefined && editingId === signal.id && draft !== undefined
-  const otherSkills = signal
-    ? trackedSkills.filter((skill) => skill.toLowerCase() !== signal.skill.toLowerCase())
-    : trackedSkills
+  const otherNames = signal
+    ? trackedNames.filter((name) => name.toLowerCase() !== signal.name.toLowerCase())
+    : trackedNames
   const errors =
-    editing && showErrors ? validateSignal(draft, otherSkills, usedByAnother) : {}
+    editing && showErrors ? validateSignal(draft, otherNames, usedByAnother) : {}
 
   useEffect(() => {
     const target = focusTarget.current
@@ -53,8 +56,8 @@ export function SignalDetail({
       return
     }
 
-    if (target === 'skill') {
-      const field = formRef.current?.elements.namedItem('skill')
+    if (target === 'name') {
+      const field = formRef.current?.elements.namedItem('name')
       if (field instanceof HTMLElement) {
         field.focus()
       }
@@ -69,13 +72,13 @@ export function SignalDetail({
   function startEditing(current: WorkSignal) {
     setEditingId(current.id)
     setDraft({
-      skill: current.skill,
+      name: current.name,
       category: current.category,
       evidence: current.evidence,
-      projectAngle: current.projectAngle,
+      nextStep: current.nextStep,
     })
     setShowErrors(false)
-    focusTarget.current = 'skill'
+    focusTarget.current = 'name'
   }
 
   function stopEditing() {
@@ -92,7 +95,7 @@ export function SignalDetail({
       return
     }
 
-    const submitErrors = validateSignal(draft, otherSkills, usedByAnother)
+    const submitErrors = validateSignal(draft, otherNames, usedByAnother)
 
     if (focusFirstInvalid(event.currentTarget, submitErrors)) {
       setShowErrors(true)
@@ -118,7 +121,7 @@ export function SignalDetail({
       </p>
       {signal && editing ? (
         <form
-          aria-label={`Edit ${signal.skill}`}
+          aria-label={`Edit ${signal.name}`}
           className="signal-edit-form"
           noValidate
           onSubmit={handleSubmit}
@@ -146,7 +149,7 @@ export function SignalDetail({
       ) : signal ? (
         <>
           <h3 ref={headingRef} tabIndex={-1}>
-            {signal.skill}
+            {signal.name}
           </h3>
           <p className="mentions-line">
             <span>{formatCount(signal.mentions, 'mention')}</span> &middot;{' '}
@@ -155,12 +158,37 @@ export function SignalDetail({
           <dl>
             <dt>Evidence</dt>
             <dd>{signal.evidence}</dd>
-            <dt>Project angle</dt>
-            <dd>{signal.projectAngle}</dd>
+            {signal.nextStep && (
+              <>
+                <dt>Next step</dt>
+                <dd>{signal.nextStep}</dd>
+              </>
+            )}
+            {signal.source && (
+              <>
+                <dt>Source</dt>
+                <dd>{signal.source}</dd>
+              </>
+            )}
+            {signal.date && (
+              <>
+                <dt>Latest mention</dt>
+                <dd>{signal.date}</dd>
+              </>
+            )}
+            {breakdown && (
+              <>
+                <dt>How it is ranked</dt>
+                <dd>
+                  <span className="formula-line formula-detail">{breakdown.formula}</span>
+                  {breakdown.explanation}
+                </dd>
+              </>
+            )}
           </dl>
           <div className="detail-actions">
             <button
-              aria-label={`Edit signal: ${signal.skill}`}
+              aria-label={`Edit signal: ${signal.name}`}
               className="btn btn-secondary"
               onClick={() => startEditing(signal)}
               ref={editButtonRef}
@@ -169,7 +197,7 @@ export function SignalDetail({
               Edit signal
             </button>
             <button
-              aria-label={`Delete signal: ${signal.skill}`}
+              aria-label={`Delete signal: ${signal.name}`}
               className="btn btn-text btn-danger"
               onClick={() => handleDelete(signal)}
               type="button"
@@ -180,7 +208,7 @@ export function SignalDetail({
         </>
       ) : (
         <p ref={emptyRef} tabIndex={-1}>
-          Add a technical signal to see its detail here.
+          Add a signal to see its detail here.
         </p>
       )}
     </section>

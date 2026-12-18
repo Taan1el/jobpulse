@@ -1,7 +1,7 @@
-import { cleanup, render } from '@testing-library/react'
+import { cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import App from './App'
+import { afterEach, describe, expect, it } from 'vitest'
+import { renderApp } from './test/renderApp'
 
 // jsdom cannot measure scrolling, so this checks the markup that lets
 // keyboard users reach every container that can scroll sideways.
@@ -18,19 +18,18 @@ function expectRegions(container: HTMLElement) {
 }
 
 describe('scrollable regions', () => {
-  beforeEach(() => window.localStorage.clear())
   afterEach(cleanup)
 
-  it('labels every scroll wrapper in the leaderboard view', () => {
-    const { container } = render(<App />)
+  it('labels every scroll wrapper in the leaderboard view', async () => {
+    const { container } = await renderApp()
     expectRegions(container)
     expect(container.querySelector('.table-wrapper')).not.toBeNull()
   })
 
-  it('keeps the wrappers after selecting a signal and switching states', async () => {
+  it('keeps the wrappers after selecting a signal and switching categories', async () => {
     const user = userEvent.setup()
-    const { container } = render(<App />)
-    await user.click(container.querySelectorAll<HTMLElement>('.skill-btn')[1])
+    const { container } = await renderApp()
+    await user.click(container.querySelectorAll<HTMLElement>('.name-btn')[1])
     for (const tab of container.querySelectorAll<HTMLElement>('.tabs button')) {
       await user.click(tab)
     }

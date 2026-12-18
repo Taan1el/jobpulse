@@ -1,13 +1,15 @@
 import { Plus } from 'lucide-react'
-import type { SignalCategory, SignalSortOption, WorkSignal } from '../../shared/signaldesk'
+import type { SignalCategory, SignalSortOption } from '../../shared/signaldesk'
+import { formatNumber, type RankedSignal } from '../state/scoring'
 import { pluralize } from '../utils/pluralize'
 
 type SignalListProps = {
   activeCategory: 'All' | SignalCategory
   categories: Array<'All' | SignalCategory>
-  signals: WorkSignal[]
+  // Already filtered and in the order to show; rank is the position among all signals.
+  signals: RankedSignal[]
   totalCount: number
-  maxMentions: number
+  maxScore: number
   searchQuery: string
   sortOption: SignalSortOption
   selectedSignalId?: number
@@ -23,7 +25,7 @@ export function SignalList({
   categories,
   signals,
   totalCount,
-  maxMentions,
+  maxScore,
   searchQuery,
   sortOption,
   selectedSignalId,
@@ -36,7 +38,7 @@ export function SignalList({
   return (
     <section aria-labelledby="signals-heading">
       <h2 className="board-heading" id="signals-heading">
-        Technical signals
+        Signals
       </h2>
       <div className="board-bar">
         <fieldset className="tabs">
@@ -57,11 +59,11 @@ export function SignalList({
 
       <div className="signal-controls">
         <div className="search-field">
-          <label htmlFor="signal-search">Search skills & requirements</label>
+          <label htmlFor="signal-search">Search signals</label>
           <input
             id="signal-search"
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Filter by skill, category, or evidence..."
+            placeholder="Filter by name, category, or evidence..."
             type="search"
             value={searchQuery}
           />
@@ -73,6 +75,7 @@ export function SignalList({
             onChange={(event) => onSortChange(event.target.value as SignalSortOption)}
             value={sortOption}
           >
+            <option value="score">Highest score</option>
             <option value="mentions">Most mentions</option>
             <option value="alphabetical">Alphabetical (A-Z)</option>
           </select>
@@ -89,13 +92,13 @@ export function SignalList({
             <>
               <p className="empty-title">No signals yet</p>
               <p className="empty-desc">
-                Add one with the New requirement form, import the sample batch or import a
-                snapshot.
+                Add one with the New signal form, import a CSV file or import a
+                workspace file.
               </p>
             </>
           ) : (
             <>
-              <p className="empty-title">No matching requirement signals</p>
+              <p className="empty-title">No matching signals</p>
               <p className="empty-desc">
                 Try adjusting your search query or switching the category filter above.
               </p>
@@ -106,49 +109,50 @@ export function SignalList({
         // Keyboard users need focus on this wrapper to scroll the table sideways.
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role
         <div aria-label="Signal leaderboard table" className="table-wrapper" role="region" tabIndex={0}>
-          <table aria-label="Filtered requirement signals" className="signal-table">
+          <table aria-label="Ranked signals" className="signal-table">
             <thead>
               <tr>
                 <th>Rank</th>
-                <th>Skill</th>
-                <th>Share of top signal</th>
-                <th>Mentions</th>
+                <th>Signal</th>
+                <th>Share of top score</th>
+                <th>Score</th>
                 <th>
                   <span className="visually-hidden">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {signals.map((signal, index) => (
+              {signals.map(({ signal, rank, breakdown }) => (
                 <tr className={signal.id === selectedSignalId ? 'selected' : ''} key={signal.id}>
-                  <td className="rank-cell">{index + 1}</td>
-                  <td className="skill-cell">
+                  <td className="rank-cell">{rank}</td>
+                  <td className="name-cell">
                     <button
-                      aria-label={signal.skill}
+                      aria-label={signal.name}
                       aria-pressed={signal.id === selectedSignalId}
-                      className="skill-btn"
+                      className="name-btn"
                       onClick={() => onSelectSignal(signal.id)}
                       type="button"
                     >
-                      {signal.skill}
+                      {signal.name}
                     </button>
                     <span className="category-badge">{signal.category}</span>
+                    <span className="formula-line">{breakdown.formula}</span>
                   </td>
                   <td className="bar-cell">
                     <span className="visually-hidden">
-                      {Math.round((signal.mentions / maxMentions) * 100)}% of the top signal
+                      {Math.round((breakdown.score / maxScore) * 100)}% of the top score
                     </span>
                     <div aria-hidden="true" className="bar-track">
                       <div
                         className="bar-fill"
-                        style={{ width: `${Math.max(2, (signal.mentions / maxMentions) * 100)}%` }}
+                        style={{ width: `${Math.max(2, (breakdown.score / maxScore) * 100)}%` }}
                       />
                     </div>
                   </td>
-                  <td className="mentions-cell">{signal.mentions}</td>
+                  <td className="score-cell">{formatNumber(breakdown.score)}</td>
                   <td className="action-cell">
                     <button
-                      aria-label={`Add mention for ${signal.skill}`}
+                      aria-label={`Add mention for ${signal.name}`}
                       className="icon-btn"
                       onClick={() => onIncreaseMention(signal.id)}
                       title="Add mention"

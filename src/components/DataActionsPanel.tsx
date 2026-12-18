@@ -1,50 +1,37 @@
 import { useRef } from 'react'
+import { Download, FileUp, Upload } from 'lucide-react'
 
-type ImportPanelProps = {
-  requirementCount: number
-  imported: boolean
-  onImport: () => void
-}
-
-export function ImportPanel({ requirementCount, imported, onImport }: ImportPanelProps) {
-  return (
-    <section aria-labelledby="import-heading" className="data-action">
-      <h3 className="panel-heading" id="import-heading">
-        Signal batch
-      </h3>
-      <p>
-        {imported
-          ? 'The sample batch is already in your signals. Reset the demo data to import it again.'
-          : `Add ${requirementCount} requirements from a sample signal batch.`}
-      </p>
-      <button className="btn btn-secondary" disabled={imported} onClick={onImport} type="button">
-        {imported ? 'Sample batch imported' : 'Import sample batch'}
-      </button>
-    </section>
-  )
-}
-
-type SnapshotPanelProps = {
+type DataPanelProps = {
   importError: string | null
-  onExport: () => void
+  onImportCsv: () => void
   onImportFile: (file: File) => void
+  onExportCsv: () => void
+  onExportWorkspace: () => void
 }
 
-export function SnapshotPanel({ importError, onExport, onImportFile }: SnapshotPanelProps) {
+export function DataPanel({
+  importError,
+  onImportCsv,
+  onImportFile,
+  onExportCsv,
+  onExportWorkspace,
+}: DataPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   return (
-    <section aria-labelledby="snapshot-heading" className="data-action">
-      <h3 className="panel-heading" id="snapshot-heading">
-        Snapshot
+    <section aria-labelledby="data-heading" className="data-action">
+      <h3 className="panel-heading" id="data-heading">
+        Import and export
       </h3>
       <p>
-        Download the current signals and build queue as JSON, or load a file exported
-        earlier. Importing replaces what is on this page.
+        Import CSV merges rows into your workspace by name. Import workspace file loads
+        a file from Export workspace and replaces your workspace. Both always go to
+        your workspace, never to the sample data.
       </p>
       <div className="data-action-buttons">
-        <button className="btn btn-secondary" onClick={onExport} type="button">
-          Export JSON
+        <button className="btn btn-secondary" onClick={onImportCsv} type="button">
+          <Upload aria-hidden="true" size={16} />
+          Import CSV
         </button>
         <button
           aria-describedby={importError ? 'snapshot-import-error' : undefined}
@@ -52,12 +39,21 @@ export function SnapshotPanel({ importError, onExport, onImportFile }: SnapshotP
           onClick={() => fileInputRef.current?.click()}
           type="button"
         >
-          Import JSON
+          <FileUp aria-hidden="true" size={16} />
+          Import workspace file
+        </button>
+        <button className="btn btn-secondary" onClick={onExportCsv} type="button">
+          <Download aria-hidden="true" size={16} />
+          Export ranking CSV
+        </button>
+        <button className="btn btn-secondary" onClick={onExportWorkspace} type="button">
+          <Download aria-hidden="true" size={16} />
+          Export workspace
         </button>
       </div>
       <input
         accept="application/json,.json"
-        aria-label="Snapshot file to import"
+        aria-label="Workspace file to import"
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0]

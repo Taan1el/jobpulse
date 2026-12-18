@@ -7,38 +7,40 @@ import { focusFirstInvalid, trimSignal, validateSignal } from './signalValidatio
 
 type SignalFormProps = {
   categories: SignalCategory[]
-  existingSkills: string[]
+  existingNames: string[]
   onAdd: (signal: NewSignal) => void
 }
 
-const emptyValues: NewSignal = {
-  skill: '',
-  category: 'Frontend',
-  evidence: '',
-  projectAngle: '',
-}
+const alreadyTracked = (name: string) =>
+  `"${name}" is already tracked. Use "Add mention" on its row instead.`
 
-const alreadyTracked = (skill: string) =>
-  `"${skill}" is already tracked. Use "Add mention" on its card instead.`
-
-export function SignalForm({ categories, existingSkills, onAdd }: SignalFormProps) {
+export function SignalForm({ categories, existingNames, onAdd }: SignalFormProps) {
+  const emptyValues: NewSignal = {
+    name: '',
+    category: categories[0] ?? '',
+    evidence: '',
+    nextStep: '',
+  }
   const [values, setValues] = useState<NewSignal>(emptyValues)
   // Errors appear after the first failed submit, then update as the user types.
   const [showErrors, setShowErrors] = useState(false)
-  const errors = showErrors ? validateSignal(values, existingSkills, alreadyTracked) : {}
+  // The category list can change under the form, so fall back to the first one.
+  const category = categories.includes(values.category) ? values.category : (categories[0] ?? '')
+  const current = { ...values, category }
+  const errors = showErrors ? validateSignal(current, existingNames, alreadyTracked) : {}
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    const submitErrors = validateSignal(values, existingSkills, alreadyTracked)
+    const submitErrors = validateSignal(current, existingNames, alreadyTracked)
 
     if (focusFirstInvalid(event.currentTarget, submitErrors)) {
       setShowErrors(true)
       return
     }
 
-    onAdd(trimSignal(values))
-    setValues(emptyValues)
+    onAdd(trimSignal(current))
+    setValues({ ...emptyValues, category })
     setShowErrors(false)
   }
 
@@ -51,7 +53,7 @@ export function SignalForm({ categories, existingSkills, onAdd }: SignalFormProp
     >
       <div>
         <h3 className="panel-heading" id="form-heading">
-          New requirement
+          New signal
         </h3>
       </div>
 
@@ -60,7 +62,7 @@ export function SignalForm({ categories, existingSkills, onAdd }: SignalFormProp
         errors={errors}
         idPrefix="signal"
         onChange={setValues}
-        values={values}
+        values={current}
       />
 
       <button className="btn btn-primary" type="submit">
