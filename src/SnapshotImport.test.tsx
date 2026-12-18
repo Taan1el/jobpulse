@@ -167,7 +167,7 @@ describe('Workspace file import', () => {
     chooseFile(snapshotFile(validSnapshot))
 
     expect(await screen.findByText('Showing 1 of 1 signal')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
   it('refuses a file that is not JSON', async () => {

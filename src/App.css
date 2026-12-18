@@ -882,6 +882,7 @@ textarea[aria-invalid='true'] {
 
 /* Queue the top signals */
 .queue-top {
+  margin-top: 8px;
   align-items: end;
   display: flex;
   flex-wrap: wrap;
@@ -987,6 +988,7 @@ ul.problem-list {
 
 /* Scoring */
 .scoring-form {
+  margin-top: 12px;
   display: grid;
   gap: 12px;
   max-width: 560px;
