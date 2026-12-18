@@ -1,13 +1,30 @@
-export type SignalCategory = 'Frontend' | 'Backend' | 'Product' | 'Quality'
-export type SignalSortOption = 'mentions' | 'alphabetical'
+export type SignalCategory = string
+export type SignalSortOption = 'score' | 'mentions' | 'alphabetical'
 
 export type WorkSignal = {
   id: number
-  skill: string
+  name: string
   category: SignalCategory
   mentions: number
   evidence: string
-  projectAngle: string
+  // What to do about it. May be empty; the build order then falls back to the name.
+  nextStep: string
+  // Optional columns from a CSV file: where it came from, the date of the
+  // latest mention (YYYY-MM-DD) and a weight that overrides the category's.
+  source?: string
+  date?: string
+  weight?: number
+}
+
+export type CategoryWeight = {
+  name: SignalCategory
+  weight: number
+}
+
+export type ScoringSettings = {
+  categories: CategoryWeight[]
+  // Days after which a mention counts half as much. null turns recency off.
+  halfLifeDays: number | null
 }
 
 export type ProjectTask = {
@@ -15,83 +32,83 @@ export type ProjectTask = {
   title: string
   requirement: string
   status: 'Next' | 'In progress' | 'Done'
+  // Set when the task was queued from a signal.
+  signalId?: number
 }
+
+export type Relevance = 'High' | 'Medium' | 'Low'
 
 export type ReferenceProfile = {
   id: number
-  company: string
-  role: string
-  fit: 'Best match' | 'Good match' | 'Stretch'
+  source: string
+  context: string
+  relevance: Relevance
   requirements: string[]
   projectMove: string
-}
-
-export type IntegrationScenario = {
-  id: number
-  status: 'Loading' | 'Ready' | 'Empty' | 'Error'
-  title: string
-  description: string
-  sample: string
-}
-
-export type ImportedSignal = {
-  skill: string
-  category: SignalCategory
-  evidence: string
-  projectAngle: string
-}
-
-export type SignalBatch = {
-  id: string
-  requirements: ImportedSignal[]
 }
 
 export type SignalDeskState = {
   signals: WorkSignal[]
   tasks: ProjectTask[]
-  importedBatchIds: string[]
+  scoring: ScoringSettings
 }
+
+// The categories a saved file may use when it predates user-defined categories.
+export const legacyCategories: CategoryWeight[] = [
+  { name: 'Frontend', weight: 1 },
+  { name: 'Backend', weight: 1 },
+  { name: 'Product', weight: 1 },
+  { name: 'Quality', weight: 1 },
+]
+
+// What an empty workspace starts with. Categories are meant to be edited.
+export const workspaceCategories: CategoryWeight[] = [
+  { name: 'Topic', weight: 1 },
+  { name: 'Request', weight: 1 },
+  { name: 'Issue', weight: 1 },
+  { name: 'Idea', weight: 1 },
+]
 
 export const initialSignals: WorkSignal[] = [
   {
     id: 1,
-    skill: 'React + TypeScript',
+    name: 'React + TypeScript',
     category: 'Frontend',
     mentions: 9,
     evidence: 'Recent project reviews repeatedly highlight typed React interfaces.',
-    projectAngle: 'Build an interactive dashboard with typed components and state.',
+    nextStep: 'Build an interactive dashboard with typed components and state.',
   },
   {
     id: 2,
-    skill: 'REST integration',
+    name: 'REST integration',
     category: 'Backend',
     mentions: 7,
     evidence: 'Integration-heavy web apps need clear REST loading and failure states.',
-    projectAngle: 'Show clean loading, error, empty, and saved states around data flows.',
+    nextStep: 'Show clean loading, error, empty, and saved states around data flows.',
   },
   {
     id: 3,
-    skill: 'SaaS workflows',
+    name: 'SaaS workflows',
     category: 'Product',
     mentions: 6,
     evidence: 'Modern SaaS tools benefit from filtering, prioritization, and summaries.',
-    projectAngle: 'Model a real workflow with filtering, prioritization, and summaries.',
+    nextStep: 'Model a real workflow with filtering, prioritization, and summaries.',
   },
   {
     id: 4,
-    skill: 'Testing and linting',
+    name: 'Testing and linting',
     category: 'Quality',
     mentions: 5,
     evidence: 'Reliable product work depends on clean checks and focused tests.',
-    projectAngle: 'Keep builds green and add focused component or domain tests.',
+    nextStep: 'Keep builds green and add focused component or domain tests.',
   },
   {
     id: 5,
-    skill: 'Component systems',
+    name: 'Component systems',
     category: 'Frontend',
     mentions: 4,
     evidence: 'Reusable UI patterns reduce duplicated dashboard controls.',
-    projectAngle: 'Extract reusable filters, metric cards, forms, and status controls.',
+    nextStep: 'Extract reusable filters, metric cards, forms, and status controls.',
   },
 ]
 
@@ -128,19 +145,37 @@ export const initialTasks: ProjectTask[] = [
   },
 ]
 
+// The sample data weights Frontend a little higher so the formula has
+// something to show; recency is off.
 export const initialState: SignalDeskState = {
   signals: initialSignals,
   tasks: initialTasks,
-  importedBatchIds: [],
+  scoring: {
+    categories: legacyCategories.map((category) =>
+      category.name === 'Frontend' ? { ...category, weight: 1.1 } : { ...category },
+    ),
+    halfLifeDays: null,
+  },
 }
 
-// Sample reference profiles for the demo.
+export function emptyState(): SignalDeskState {
+  return {
+    signals: [],
+    tasks: [],
+    scoring: {
+      categories: workspaceCategories.map((category) => ({ ...category })),
+      halfLifeDays: null,
+    },
+  }
+}
+
+// Sample reference sets for the demo. Only the sample data shows them.
 export const referenceProfiles: ReferenceProfile[] = [
   {
     id: 1,
-    company: 'Operations Tracker',
-    role: 'Full-stack dashboard profile',
-    fit: 'Best match',
+    source: 'Operations Tracker',
+    context: 'Full-stack dashboard profile',
+    relevance: 'High',
     requirements: [
       'React',
       'TypeScript',
@@ -154,9 +189,9 @@ export const referenceProfiles: ReferenceProfile[] = [
   },
   {
     id: 2,
-    company: 'Frontend Console',
-    role: 'Client-side workflow profile',
-    fit: 'Good match',
+    source: 'Frontend Console',
+    context: 'Client-side workflow profile',
+    relevance: 'Medium',
     requirements: [
       'React',
       'TypeScript',
@@ -165,13 +200,13 @@ export const referenceProfiles: ReferenceProfile[] = [
       'Clean code',
       'Independent delivery',
     ],
-    projectMove: 'Covered by the tracked skills. More REST practice would strengthen it.',
+    projectMove: 'Covered by the tracked signals. More REST practice would strengthen it.',
   },
   {
     id: 3,
-    company: 'Component Studio',
-    role: 'Reusable interface profile',
-    fit: 'Stretch',
+    source: 'Component Studio',
+    context: 'Reusable interface profile',
+    relevance: 'Low',
     requirements: [
       'React',
       'Next.js',
@@ -185,9 +220,9 @@ export const referenceProfiles: ReferenceProfile[] = [
   },
   {
     id: 4,
-    company: 'SaaS Metrics Lab',
-    role: 'Product analytics profile',
-    fit: 'Stretch',
+    source: 'SaaS Metrics Lab',
+    context: 'Product analytics profile',
+    relevance: 'Low',
     requirements: [
       'TypeScript',
       'Next or Astro',
@@ -200,66 +235,3 @@ export const referenceProfiles: ReferenceProfile[] = [
       'PostgreSQL and payments are gaps. A small checkout project would cover them.',
   },
 ]
-
-export const integrationScenarios: IntegrationScenario[] = [
-  {
-    id: 1,
-    status: 'Ready',
-    title: 'Signal batch synced',
-    description: 'New requirements from the latest batch are merged into your signals.',
-    sample: '5 signals synced from the latest planning source.',
-  },
-  {
-    id: 2,
-    status: 'Loading',
-    title: 'Fetching signal batch',
-    description: 'The dashboard stays usable while the remote source responds.',
-    sample: 'Checking React, TypeScript, quality, and delivery filters.',
-  },
-  {
-    id: 3,
-    status: 'Empty',
-    title: 'No matching signals',
-    description:
-      'Nothing matched the current filters, so the panel suggests what to change.',
-    sample: 'Try widening the category filter or lowering the mention threshold.',
-  },
-  {
-    id: 4,
-    status: 'Error',
-    title: 'Source unavailable',
-    description:
-      'The remote source did not respond. Data saved on this device is unchanged.',
-    sample: 'Remote source timed out. Last local snapshot is still available.',
-  },
-]
-
-export const sampleSignalBatch: SignalBatch = {
-  id: 'sample-batch',
-  requirements: [
-    {
-      skill: 'Accessibility',
-      category: 'Quality',
-      evidence:
-        'Frontend reviews increasingly mention accessible interfaces, semantic markup, and keyboard support.',
-      projectAngle:
-        'Add accessible names, pressed states, focus styles, and tests for key interactive controls.',
-    },
-    {
-      skill: 'Responsive dashboards',
-      category: 'Frontend',
-      evidence:
-        'React dashboards need layouts that stay readable across laptop and mobile breakpoints.',
-      projectAngle:
-        'Capture desktop and mobile screenshots and refine cramped responsive sections.',
-    },
-    {
-      skill: 'CI workflows',
-      category: 'Quality',
-      evidence:
-        'Reliable delivery depends on Git hygiene, CI checks, and maintainable work.',
-      projectAngle:
-        'Run lint, tests, and build through GitHub Actions on every push.',
-    },
-  ],
-}

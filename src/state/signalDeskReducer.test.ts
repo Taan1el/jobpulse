@@ -1,61 +1,42 @@
 import { describe, expect, it } from 'vitest'
-import {
-  initialState,
-  type SignalBatch,
-  type SignalDeskState,
-} from '../../shared/signaldesk'
-import {
-  findNewSignals,
-  nextSignalId,
-  signalDeskReducer,
-  skillTakenByOther,
-} from './signalDeskReducer'
+import { initialState, type SignalDeskState } from '../../shared/signaldesk'
+import { previewMerge } from './merge'
+import { nameTakenByOther, nextSignalId, signalDeskReducer } from './signalDeskReducer'
 
 function mentionsFor(state: SignalDeskState, signalId: number) {
   return state.signals.find((signal) => signal.id === signalId)?.mentions
 }
 
-const batch: SignalBatch = {
-  id: 'test-batch',
-  requirements: [
-    {
-      skill: 'react + typescript',
-      category: 'Frontend',
-      evidence: 'Seen again in a new planning source.',
-      projectAngle: 'Keep the dashboard typed end to end.',
-    },
-    {
-      skill: 'Accessibility',
-      category: 'Quality',
-      evidence: 'Usability checks mention keyboard support.',
-      projectAngle: 'Test focus and labels.',
-    },
-  ],
-}
-
 describe('signalDeskReducer', () => {
-  it('adds a signal with the next free id and one mention', () => {
+  it('adds a signal with the next free id, one mention and the given date', () => {
     const newSignal = {
-      skill: 'GraphQL',
-      category: 'Backend' as const,
+      name: 'GraphQL',
+      category: 'Backend',
       evidence: 'Two project notes mention GraphQL APIs.',
-      projectAngle: 'Add a typed GraphQL client to a later project.',
+      nextStep: 'Add a typed GraphQL client to a later project.',
     }
 
     const state = signalDeskReducer(initialState, {
       type: 'signalAdded',
       signal: newSignal,
+      date: '2026-12-18',
     })
 
-    expect(state.signals[0]).toEqual({ ...newSignal, id: 6, mentions: 1 })
+    expect(state.signals[0]).toEqual({ ...newSignal, id: 6, mentions: 1, date: '2026-12-18' })
     expect(state.signals).toHaveLength(initialState.signals.length + 1)
   })
 
-  it('adds a mention to one signal without touching the others', () => {
-    const state = signalDeskReducer(initialState, { type: 'mentionAdded', signalId: 2 })
+  it('adds a mention and records its date without touching the other signals', () => {
+    const state = signalDeskReducer(initialState, {
+      type: 'mentionAdded',
+      signalId: 2,
+      date: '2026-12-18',
+    })
 
     expect(mentionsFor(state, 2)).toBe(8)
+    expect(state.signals.find((signal) => signal.id === 2)?.date).toBe('2026-12-18')
     expect(mentionsFor(state, 1)).toBe(9)
+    expect(state.signals.find((signal) => signal.id === 1)?.date).toBeUndefined()
   })
 
   it('cycles a task from Next to In progress to Done and back', () => {
@@ -75,47 +56,13 @@ describe('signalDeskReducer', () => {
     ])
   })
 
-  it('imports new requirements and bumps skills that are already tracked', () => {
-    const state = signalDeskReducer(initialState, { type: 'batchImported', batch })
-
-    expect(mentionsFor(state, 1)).toBe(10)
-    expect(state.signals[0]).toMatchObject({ id: 6, skill: 'Accessibility', mentions: 1 })
-    expect(state.importedBatchIds).toEqual(['test-batch'])
-  })
-
-  it('keeps the evidence and project angle already tracked for a skill', () => {
-    const state = signalDeskReducer(initialState, { type: 'batchImported', batch })
-    const reactSignal = state.signals.find((signal) => signal.id === 1)
-
-    expect(reactSignal?.evidence).toBe(initialState.signals[0].evidence)
-    expect(reactSignal?.projectAngle).toBe(initialState.signals[0].projectAngle)
-  })
-
-  it('ignores a batch that was already imported', () => {
-    const once = signalDeskReducer(initialState, { type: 'batchImported', batch })
-    const twice = signalDeskReducer(once, { type: 'batchImported', batch })
-
-    expect(twice).toBe(once)
-  })
-
   it('leaves the previous state untouched', () => {
     const snapshot = JSON.stringify(initialState)
 
-    signalDeskReducer(initialState, { type: 'mentionAdded', signalId: 1 })
+    signalDeskReducer(initialState, { type: 'mentionAdded', signalId: 1, date: '2026-12-18' })
     signalDeskReducer(initialState, { type: 'taskAdvanced', taskId: 5 })
-    signalDeskReducer(initialState, { type: 'batchImported', batch })
 
     expect(JSON.stringify(initialState)).toBe(snapshot)
-  })
-})
-
-describe('findNewSignals', () => {
-  it('matches tracked skills case-insensitively', () => {
-    const newSkills = findNewSignals(initialState.signals, batch.requirements).map(
-      (requirement) => requirement.skill,
-    )
-
-    expect(newSkills).toEqual(['Accessibility'])
   })
 })
 
@@ -133,10 +80,10 @@ describe('nextSignalId', () => {
 
 describe('editing and deleting', () => {
   const edit = {
-    skill: '  React with TypeScript ',
-    category: 'Quality' as const,
+    name: '  React with TypeScript ',
+    category: 'Quality',
     evidence: ' Typed props catch mistakes early. ',
-    projectAngle: ' Type every component. ',
+    nextStep: ' Type every component. ',
   }
 
   it('edits a signal, trims the text and keeps its id and mentions', () => {
@@ -149,30 +96,39 @@ describe('editing and deleting', () => {
     expect(state.signals[0]).toEqual({
       id: 1,
       mentions: 9,
-      skill: 'React with TypeScript',
+      name: 'React with TypeScript',
       category: 'Quality',
       evidence: 'Typed props catch mistakes early.',
-      projectAngle: 'Type every component.',
+      nextStep: 'Type every component.',
     })
     expect(state.signals.slice(1)).toEqual(initialState.signals.slice(1))
   })
 
-  it('lets a signal change only the case of its own skill', () => {
+  it('lets a signal change only the case of its own name', () => {
     const state = signalDeskReducer(initialState, {
       type: 'signalEdited',
       signalId: 1,
-      signal: { ...edit, skill: 'react + typescript' },
+      signal: { ...edit, name: 'react + typescript' },
     })
 
-    expect(state.signals[0].skill).toBe('react + typescript')
+    expect(state.signals[0].name).toBe('react + typescript')
   })
 
-  it('refuses an edit with a blank field, a skill another signal uses or an unknown id', () => {
+  it('lets the next step be empty', () => {
+    const state = signalDeskReducer(initialState, {
+      type: 'signalEdited',
+      signalId: 1,
+      signal: { ...edit, nextStep: ' ' },
+    })
+
+    expect(state.signals[0].nextStep).toBe('')
+  })
+
+  it('refuses an edit with a blank field, a name another signal uses or an unknown id', () => {
     const refused = [
-      { signalId: 1, signal: { ...edit, skill: '   ' } },
+      { signalId: 1, signal: { ...edit, name: '   ' } },
       { signalId: 1, signal: { ...edit, evidence: '' } },
-      { signalId: 1, signal: { ...edit, projectAngle: ' ' } },
-      { signalId: 1, signal: { ...edit, skill: 'rest INTEGRATION' } },
+      { signalId: 1, signal: { ...edit, name: 'rest INTEGRATION' } },
       { signalId: 99, signal: edit },
     ]
 
@@ -219,10 +175,94 @@ describe('editing and deleting', () => {
   })
 })
 
-describe('skillTakenByOther', () => {
+describe('nameTakenByOther', () => {
   it('compares case-insensitively and ignores the signal being edited', () => {
-    expect(skillTakenByOther(initialState.signals, ' rest integration ')).toBe(true)
-    expect(skillTakenByOther(initialState.signals, 'REST integration', 2)).toBe(false)
-    expect(skillTakenByOther(initialState.signals, 'GraphQL')).toBe(false)
+    expect(nameTakenByOther(initialState.signals, ' rest integration ')).toBe(true)
+    expect(nameTakenByOther(initialState.signals, 'REST integration', 2)).toBe(false)
+    expect(nameTakenByOther(initialState.signals, 'GraphQL')).toBe(false)
+  })
+})
+
+describe('queuing tasks from signals', () => {
+  const [first, second] = initialState.signals
+  const queued = (signals = [first, second]) =>
+    signals.map(({ id, name, nextStep }) => ({ id, name, nextStep }))
+
+  it('adds one task per signal in the order given, titled by the next step', () => {
+    const state = signalDeskReducer(initialState, { type: 'tasksQueued', signals: queued() })
+
+    expect(state.tasks.slice(-2)).toEqual([
+      { id: 6, title: first.nextStep, requirement: first.name, status: 'Next', signalId: 1 },
+      { id: 7, title: second.nextStep, requirement: second.name, status: 'Next', signalId: 2 },
+    ])
+  })
+
+  it('falls back to the name when a signal has no next step', () => {
+    const state = signalDeskReducer(initialState, {
+      type: 'tasksQueued',
+      signals: [{ id: 1, name: 'React + TypeScript', nextStep: '' }],
+    })
+
+    expect(state.tasks.at(-1)?.title).toBe('Follow up on React + TypeScript')
+  })
+
+  it('skips a signal that already has an open task and queues it again once that task is done', () => {
+    const once = signalDeskReducer(initialState, { type: 'tasksQueued', signals: queued() })
+
+    expect(signalDeskReducer(once, { type: 'tasksQueued', signals: queued() })).toBe(once)
+
+    const advance = (state: SignalDeskState) =>
+      signalDeskReducer(state, { type: 'taskAdvanced', taskId: 6 })
+    const closed = advance(advance(once))
+    const again = signalDeskReducer(closed, { type: 'tasksQueued', signals: queued([first]) })
+
+    expect(again.tasks.at(-1)).toMatchObject({ id: 8, signalId: 1, status: 'Next' })
+  })
+})
+
+describe('merging a CSV preview', () => {
+  it('adds new rows at the top and replaces mentions on a match by name', () => {
+    const preview = previewMerge(initialState, [
+      { name: 'rest integration', category: 'Backend', mentions: 12, evidence: 'Updated count.' },
+      { name: 'Search relevance', category: 'Product', mentions: 3, evidence: 'Two requests.' },
+    ])
+    const state = signalDeskReducer(initialState, { type: 'signalsMerged', preview })
+
+    expect(state.signals[0]).toMatchObject({ id: 6, name: 'Search relevance', mentions: 3 })
+    expect(state.signals.find((signal) => signal.id === 2)).toMatchObject({
+      mentions: 12,
+      evidence: 'Updated count.',
+      nextStep: initialState.signals[1].nextStep,
+    })
+  })
+})
+
+describe('changing the scoring', () => {
+  const scoring = {
+    categories: [
+      { name: 'Interface', weight: 2 },
+      { name: 'Backend', weight: 1 },
+      { name: 'Product', weight: 1 },
+      { name: 'Quality', weight: 1 },
+    ],
+    halfLifeDays: 30,
+  }
+
+  it('renames a category on every signal that uses it', () => {
+    const state = signalDeskReducer(initialState, {
+      type: 'scoringChanged',
+      scoring,
+      renames: { Frontend: 'Interface' },
+    })
+
+    expect(state.scoring).toBe(scoring)
+    expect(state.signals.filter((signal) => signal.category === 'Interface')).toHaveLength(2)
+    expect(state.signals.some((signal) => signal.category === 'Frontend')).toBe(false)
+  })
+
+  it('refuses a change that leaves a signal in a category that no longer exists', () => {
+    expect(
+      signalDeskReducer(initialState, { type: 'scoringChanged', scoring, renames: {} }),
+    ).toBe(initialState)
   })
 })
