@@ -14,6 +14,7 @@
   --bad: #b3261e;
   --radius: 8px;           /* controls only; panels stay open */
   --page-pad: clamp(16px, 4vw, 40px);
+  --toast-clearance: 128px; /* the floating status toast and the space under it */
   --font-heading: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-body: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Red Hat Mono Variable", "Red Hat Mono", ui-monospace, "SFMono-Regular", monospace;

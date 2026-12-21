@@ -6,6 +6,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* The status toast floats over the bottom of the window; keyboard focus scrolls controls clear of it. */
+  scroll-padding-block: 16px var(--toast-clearance);
 }
 
 body {
