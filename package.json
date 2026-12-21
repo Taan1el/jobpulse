@@ -1,7 +1,7 @@
 {
   "name": "signaldesk",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "A browser-based tool that ranks the recurring signals in your own notes by weighted evidence and turns the top ones into a task queue. Your data stays in this browser.",
   "type": "module",
   "license": "MIT",
