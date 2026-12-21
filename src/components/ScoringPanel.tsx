@@ -4,7 +4,8 @@ import { Plus, Trash2 } from 'lucide-react'
 import type { ScoringSettings, WorkSignal } from '../../shared/signaldesk'
 import { isValidWeight, maxHalfLifeDays, maxWeight, round2 } from '../state/scoring'
 import { formatCount } from '../utils/pluralize'
-import { ErrorSummary, useErrorSummary } from './ErrorSummary'
+import { useErrorSummary } from '../utils/useErrorSummary'
+import { ErrorSummary } from './ErrorSummary'
 
 type ScoringPanelProps = {
   scoring: ScoringSettings
