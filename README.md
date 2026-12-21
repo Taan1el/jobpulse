@@ -40,7 +40,7 @@ A few bad rows are skipped and listed with their line numbers in the file. If ha
 
 **What you get.** A ranking with its formula on every row, an editable weight per category, an optional half-life, and a build order made from the top signals. Export ranking CSV downloads the list, and Export workspace downloads a JSON file that Import workspace file loads again. Files from earlier versions, with `skill` and `projectAngle` fields, load too and are converted.
 
-**What stays on your machine.** The workspace is saved in this browser's IndexedDB. Nothing is uploaded, and the Pages build allows no requests to other sites (its Content-Security-Policy permits only its own files). Changes made in one tab show up in other open tabs, and a tab that would overwrite a newer save is refused and shows the newer version. Clear workspace removes the saved data. Browsers can clear site data, so the page keeps a backup reminder visible until you export a file.
+**What stays on your machine.** The workspace is saved in this browser's IndexedDB. Nothing is uploaded, and the Pages build allows no requests to other sites (its Content-Security-Policy permits only its own files, and blocks plugins and changes to the base address). Changes made in one tab show up in other open tabs, and a tab that would overwrite a newer save is refused and shows the newer version. Clear workspace removes the saved data. Browsers can clear site data, so the page keeps a backup reminder visible until you export a file. After the first save that works it also asks the browser to keep the workspace when storage runs low, and says in the workspace bar whether the browser agreed. If a save fails because the browser has no room left, the page says so, keeps your changes on screen and tells you to export a backup file and free space.
 
 **What this is not.** SignalDesk ranks what you enter. It does not read your mail, chats or tickets, it does not fetch anything, and it does not decide what matters: the weights are yours.
 
@@ -78,7 +78,7 @@ This starts the Vite dev server at `http://localhost:5173`. There is nothing els
 - **Workspace store**: [src/local/store.ts](src/local/store.ts) keeps the sample data in memory and the workspace in IndexedDB ([src/local/workspace.ts](src/local/workspace.ts)), with revision-checked writes, a BroadcastChannel to follow other tabs, and a one-time move of the old `localStorage` copy into the workspace.
 - **Offline and security**: [localBuild.ts](localBuild.ts) adds, for the Pages build only, the Content-Security-Policy, a manifest, icons and a versioned service worker that fetches the page from the network first and falls back to its cache.
 - **Components**: presentational components live in [src/components](src/components). The signal form owns its field state and validation and passes a clean `NewSignal` up to the app.
-- **Accessibility**: semantic landmarks, lists, and fieldsets; labelled controls; visible focus styles; dialogs that move focus in, keep it inside and give it back; status messages through live regions; form errors linked with `aria-describedby`; reduced-motion support. axe-core runs in the test suite through vitest-axe (color contrast and the label-in-name rule need a real browser, so the jsdom tests skip those two), and oxlint's jsx-a11y rules run in CI.
+- **Accessibility**: semantic landmarks, lists, and fieldsets; labelled controls; visible focus styles; dialogs that move focus in, keep it inside and give it back; status messages through live regions; form errors linked with `aria-describedby`, plus a "There is a problem" summary that takes focus on a failed save and links to each field; focus that returns to a named control when the one you used goes away; keyboard focus that scrolls clear of the floating status message; reduced-motion support. axe-core runs in the test suite through vitest-axe (color contrast and the label-in-name rule need a real browser, so the jsdom tests skip those two), and oxlint's jsx-a11y rules run in CI.
 
 ```mermaid
 flowchart LR
@@ -98,7 +98,7 @@ src/App.tsx                Page layout, derived values, and event handlers
 src/components/            Presentational components, dialogs, forms and panels
 src/local/                 Workspace store, IndexedDB, CSV, exports, offline layer
 src/state/                 Reducer, scoring, merge, migration, snapshot import
-src/utils/                 Count formatting and the dialog focus helper
+src/utils/                 Count formatting and the dialog and error summary focus helpers
 src/styles/tokens.css      Design tokens (color, type, radius)
 src/test/                  Test setup, axe helper and the app render helper
 scripts/                   Screenshot capture

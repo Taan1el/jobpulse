@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] - 2026-12-21
+
+### Added
+
+- A line in the workspace bar that says whether the browser agreed to keep the saved workspace when storage runs low. The page asks once, after the first save that works, and shows nothing in a browser that cannot be asked.
+- A "There is a problem" summary on the new signal, edit signal and scoring forms. It takes focus after a failed save, lists each problem as a link to its field and keeps what was typed.
+
+### Changed
+
+- Form errors say what went wrong and how to fix it. Queue top signals now explains a count outside 1 to 10 instead of doing nothing.
+- A save that fails because the browser is full tells you to export a backup file and free space, and the message goes away after the next save that works. Other failed saves give the browser's reason and say the changes are still on screen.
+- The message shown while another tab blocks a storage upgrade says to close the other SignalDesk tabs and reload.
+
+### Fixed
+
+- Focus goes to the Data source control, not the page body, after Clear workspace, Export a backup file or Dismiss removes the button you used.
+- Keyboard focus scrolls controls clear of the floating status message at the bottom of the window.
+
+### Security
+
+- The Pages Content-Security-Policy now sets `object-src` and `base-uri` to `'none'`.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added
