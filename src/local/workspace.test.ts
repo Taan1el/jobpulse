@@ -106,6 +106,7 @@ describe('browser workspace storage', () => {
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);
     });
+    expect(upgrade.version).toBe(2);
     upgrade.close();
   });
 
