@@ -58,7 +58,7 @@ function openDatabase(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error ?? new Error('Browser storage could not open.'));
     request.onblocked = () => {
       blocked = true;
-      reject(new Error('Close other SignalDesk tabs to update browser storage.'));
+      reject(new Error('Browser storage is waiting on another SignalDesk tab. Close the other SignalDesk tabs, then reload this page.'));
     };
     request.onsuccess = () => {
       const database = request.result;

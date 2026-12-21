@@ -2,6 +2,7 @@ import { emptyState, initialState, type SignalDeskState } from '../../shared/sig
 import { parseState } from '../state/migrate'
 import { signalDeskReducer, type SignalDeskAction } from '../state/signalDeskReducer'
 import { readLegacyState, removeLegacyState } from '../state/storage'
+import { describeStorageError, saveFailureMessage } from './storageErrors'
 import {
   clearWorkspace,
   loadMode,
@@ -59,6 +60,8 @@ let revision = 0
 let initialization: Promise<void> | undefined
 let stopListening: (() => void) | undefined
 let writes: Promise<void> = Promise.resolve()
+// The message shown for the last failed save, so a later good save can take it down.
+let saveError = ''
 const listeners = new Set<() => void>()
 // Work started by another tab's save, so tests can wait for it to finish.
 const following = new Set<Promise<void>>()
@@ -84,9 +87,7 @@ function publish(patch: Partial<StoreState>) {
   listeners.forEach((listener) => listener())
 }
 
-function describeError(error: unknown, fallback: string) {
-  return error instanceof Error && error.message ? error.message : fallback
-}
+const describeError = describeStorageError
 
 const unreadableMessage = (detail: string) =>
   `The workspace saved in this browser cannot be read (${detail}). Clear it to start again, or import a file to replace it.`
@@ -235,13 +236,15 @@ function persist(workspace: SignalDeskState, unbacked: boolean) {
         })
         return
       }
-      publish({
-        error: describeError(
-          error,
-          'The workspace could not be saved in this browser. Export a file to keep your work.',
-        ),
-      })
+      saveError = saveFailureMessage(error)
+      publish({ error: saveError })
+      return
     }
+    // A later save that works means the earlier failure no longer applies.
+    if (saveError && state.error === saveError) {
+      publish({ error: '' })
+    }
+    saveError = ''
   })
   return writes
 }
@@ -355,6 +358,7 @@ export function resetStoreForTests() {
   stopListening = undefined
   initialization = undefined
   writes = Promise.resolve()
+  saveError = ''
   revision = 0
   state = freshState()
   resetWorkspaceDatabase()

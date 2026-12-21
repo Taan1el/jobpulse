@@ -21,6 +21,7 @@ import {
 } from './components'
 import { rankingCsv } from './local/exports'
 import { downloadFile, readFileText } from './local/files'
+import { describeStorageError } from './local/storageErrors'
 import {
   activeState,
   chooseMode,
@@ -52,7 +53,7 @@ type StatusMessage = {
 }
 
 function describeFailure(error: unknown) {
-  return error instanceof Error && error.message ? error.message : 'The action failed. Nothing was changed.'
+  return describeStorageError(error, 'The action failed. Nothing was changed.')
 }
 
 function App() {

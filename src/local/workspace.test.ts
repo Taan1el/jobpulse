@@ -97,4 +97,25 @@ describe('browser workspace storage', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(heard).toHaveBeenCalledTimes(1);
   });
+  it('closes its connection when another tab upgrades the database, so the upgrade is not blocked', async () => {
+    const storage = await import('./workspace');
+    await storage.saveWorkspace({ rows: [1] });
+    const upgrade = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('signaldesk-local', 2);
+      request.onblocked = () => reject(new Error('The upgrade was blocked by an open connection.'));
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    upgrade.close();
+  });
+
+  it('says to close other tabs when the upgrade is blocked', async () => {
+    const storage = await import('./workspace');
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      const request = {} as IDBOpenDBRequest;
+      setTimeout(() => request.onblocked?.(new Event('blocked') as IDBVersionChangeEvent), 0);
+      return request;
+    });
+    await expect(storage.loadWorkspace()).rejects.toThrow(/Close the other SignalDesk tabs, then reload this page/);
+  });
 });

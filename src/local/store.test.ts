@@ -15,6 +15,7 @@ import {
   resetStoreForTests,
   settleStore,
 } from './store'
+import { quotaMessage } from './storageErrors'
 import { loadMode, loadWorkspace, saveMode, saveWorkspace } from './workspace'
 
 const added = { name: 'Dark mode', category: 'Request', evidence: 'Asked twice.', nextStep: '' }
@@ -292,5 +293,57 @@ describe('more than one tab', () => {
     await saveMode('sample')
 
     expect(await loadMode()).toBe('sample')
+  })
+  it('keeps the change on screen and says to export when the browser has no room left', async () => {
+    await initializeStore()
+    await replaceWorkspace(emptyState())
+    const full = new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    const clone = vi.spyOn(globalThis, 'structuredClone').mockImplementation(() => {
+      throw full
+    })
+
+    dispatchWorkspace(add)
+    await settleStore()
+    clone.mockRestore()
+
+    expect(getStoreState().error).toBe(quotaMessage)
+    expect(getStoreState().workspace.signals.map((signal) => signal.name)).toEqual(['Dark mode'])
+    expect(getStoreState().unbacked).toBe(true)
+    expect((await loadWorkspace<{ state: SignalDeskState }>())?.data.state.signals).toHaveLength(0)
+
+    // The next save that works takes the message down.
+    dispatchWorkspace({ type: 'mentionAdded', signalId: getStoreState().workspace.signals[0].id, date: '2026-12-19' })
+    await settleStore()
+
+    expect(getStoreState().error).toBe('')
+    expect((await loadWorkspace<{ state: SignalDeskState }>())?.data.state.signals).toHaveLength(1)
+  })
+
+  it('names any other save failure and still advises an export', async () => {
+    await initializeStore()
+    await replaceWorkspace(emptyState())
+    const clone = vi.spyOn(globalThis, 'structuredClone').mockImplementation(() => {
+      throw new Error('Browser storage write failed.')
+    })
+
+    dispatchWorkspace(add)
+    await settleStore()
+    clone.mockRestore()
+
+    expect(getStoreState().error).toMatch(/^The workspace could not be saved in this browser \(Browser storage write failed\)\. .*Export a backup file/)
+  })
+
+  it('shows the blocked-upgrade message when another tab holds the database open', async () => {
+    const open = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      const request = {} as IDBOpenDBRequest
+      setTimeout(() => request.onblocked?.(new Event('blocked') as IDBVersionChangeEvent), 0)
+      return request
+    })
+
+    await initializeStore()
+    open.mockRestore()
+
+    expect(getStoreState().ready).toBe(true)
+    expect(getStoreState().error).toMatch(/Close the other SignalDesk tabs, then reload this page/)
   })
 })
