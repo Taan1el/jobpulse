@@ -4,8 +4,9 @@ import type { SignalCategory, WorkSignal } from '../../shared/signaldesk'
 import type { ScoreBreakdown } from '../state/scoring'
 import type { NewSignal } from '../state/signalDeskReducer'
 import { formatCount } from '../utils/pluralize'
+import { ErrorSummary, useErrorSummary } from './ErrorSummary'
 import { SignalFields } from './SignalFields'
-import { focusFirstInvalid, trimSignal, validateSignal } from './signalValidation'
+import { summaryItems, trimSignal, validateSignal } from './signalValidation'
 
 type SignalDetailProps = {
   signal?: WorkSignal
@@ -20,7 +21,8 @@ type SignalDetailProps = {
 
 type FocusTarget = 'heading' | 'edit' | 'name'
 
-const usedByAnother = (name: string) => `Another signal already tracks "${name}".`
+const usedByAnother = (name: string) =>
+  `Another signal already tracks "${name}". Enter a different name.`
 
 export function SignalDetail({
   signal,
@@ -47,6 +49,7 @@ export function SignalDetail({
     : trackedNames
   const errors =
     editing && showErrors ? validateSignal(draft, otherNames, usedByAnother) : {}
+  const { summaryRef, focusSummary } = useErrorSummary()
 
   useEffect(() => {
     const target = focusTarget.current
@@ -97,8 +100,9 @@ export function SignalDetail({
 
     const submitErrors = validateSignal(draft, otherNames, usedByAnother)
 
-    if (focusFirstInvalid(event.currentTarget, submitErrors)) {
+    if (Object.keys(submitErrors).length > 0) {
       setShowErrors(true)
+      focusSummary()
       return
     }
 
@@ -130,6 +134,7 @@ export function SignalDetail({
           <p className="edit-note">
             Editing keeps its {formatCount(signal.mentions, 'mention')}.
           </p>
+          <ErrorSummary items={summaryItems(errors, 'edit-signal')} summaryRef={summaryRef} />
           <SignalFields
             categories={categories}
             errors={errors}

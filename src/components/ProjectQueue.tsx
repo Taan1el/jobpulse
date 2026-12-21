@@ -35,11 +35,12 @@ export function ProjectQueue({
   const [title, setTitle] = useState('')
   const [showError, setShowError] = useState(false)
   const [topCount, setTopCount] = useState('3')
+  const [countError, setCountError] = useState<string>()
   // Set by an event handler, applied once the next render has the element.
   const focusTarget = useRef<FocusTarget | undefined>(undefined)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
-  const titleError = showError && !title.trim() ? 'Enter a task title.' : undefined
+  const titleError = showError && !title.trim() ? 'The task title is empty. Enter a title for the task.' : undefined
 
   useEffect(() => {
     const target = focusTarget.current
@@ -106,22 +107,36 @@ export function ProjectQueue({
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
-          const count = Math.floor(Number(topCount))
-          if (count >= 1 && count <= 10) {
+          const count = Number(topCount)
+          if (topCount.trim() !== '' && Number.isInteger(count) && count >= 1 && count <= 10) {
+            setCountError(undefined)
             onQueueTop(count)
+            return
+          }
+          setCountError('The number of signals to queue must be a whole number from 1 to 10. Enter a number in that range.')
+          const field = event.currentTarget.elements.namedItem('count')
+          if (field instanceof HTMLElement) {
+            field.focus()
           }
         }}
       >
         <div className="form-group">
           <label htmlFor="queue-top-count">Top signals to queue</label>
           <input
+            aria-describedby={countError ? 'queue-top-count-error' : undefined}
+            aria-invalid={countError ? true : undefined}
             id="queue-top-count"
             max={10}
             min={1}
-            onChange={(event) => setTopCount(event.target.value)}
+            name="count"
+            onChange={(event) => {
+              setTopCount(event.target.value)
+              setCountError(undefined)
+            }}
             type="number"
             value={topCount}
           />
+          <FieldError id="queue-top-count-error" message={countError} />
         </div>
         <button className="btn btn-secondary" disabled={signalCount === 0} type="submit">
           Queue top signals

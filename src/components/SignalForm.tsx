@@ -2,8 +2,9 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SignalCategory } from '../../shared/signaldesk'
 import type { NewSignal } from '../state/signalDeskReducer'
+import { ErrorSummary, useErrorSummary } from './ErrorSummary'
 import { SignalFields } from './SignalFields'
-import { focusFirstInvalid, trimSignal, validateSignal } from './signalValidation'
+import { summaryItems, trimSignal, validateSignal } from './signalValidation'
 
 type SignalFormProps = {
   categories: SignalCategory[]
@@ -28,14 +29,16 @@ export function SignalForm({ categories, existingNames, onAdd }: SignalFormProps
   const category = categories.includes(values.category) ? values.category : (categories[0] ?? '')
   const current = { ...values, category }
   const errors = showErrors ? validateSignal(current, existingNames, alreadyTracked) : {}
+  const { summaryRef, focusSummary } = useErrorSummary()
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const submitErrors = validateSignal(current, existingNames, alreadyTracked)
 
-    if (focusFirstInvalid(event.currentTarget, submitErrors)) {
+    if (Object.keys(submitErrors).length > 0) {
       setShowErrors(true)
+      focusSummary()
       return
     }
 
@@ -56,6 +59,8 @@ export function SignalForm({ categories, existingNames, onAdd }: SignalFormProps
           New signal
         </h3>
       </div>
+
+      <ErrorSummary items={summaryItems(errors, 'signal')} summaryRef={summaryRef} />
 
       <SignalFields
         categories={categories}

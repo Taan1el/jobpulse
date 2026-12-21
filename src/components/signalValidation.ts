@@ -1,4 +1,5 @@
 import type { NewSignal } from '../state/signalDeskReducer'
+import type { ErrorSummaryItem } from './ErrorSummary'
 
 export type SignalTextField = 'name' | 'evidence' | 'nextStep'
 export type SignalFieldErrors = Partial<Record<SignalTextField, string>>
@@ -19,13 +20,13 @@ export function validateSignal(
   )
 
   if (!name) {
-    errors.name = 'Enter a name for the signal.'
+    errors.name = 'The name is empty. Enter a name for the signal.'
   } else if (taken) {
     errors.name = duplicateMessage(name)
   }
 
   if (!values.evidence.trim()) {
-    errors.evidence = 'Describe where the signal came up.'
+    errors.evidence = 'The evidence is empty. Describe where the signal came up.'
   }
 
   return errors
@@ -40,19 +41,21 @@ export function trimSignal(values: NewSignal): NewSignal {
   }
 }
 
-// Focuses the first field with an error and says whether there was one.
-export function focusFirstInvalid(form: HTMLFormElement, errors: SignalFieldErrors) {
-  const firstInvalidField = signalTextFields.find((field) => errors[field])
+// The id of a field's control, shared by the fields and the error summary links.
+const fieldIdSuffix: Record<SignalTextField, string> = {
+  name: 'name-input',
+  evidence: 'evidence-input',
+  nextStep: 'next-step-input',
+}
 
-  if (!firstInvalidField) {
-    return false
-  }
+export function signalFieldId(idPrefix: string, field: SignalTextField) {
+  return `${idPrefix}-${fieldIdSuffix[field]}`
+}
 
-  const field = form.elements.namedItem(firstInvalidField)
-
-  if (field instanceof HTMLElement) {
-    field.focus()
-  }
-
-  return true
+// One summary entry per field with an error, in the order the fields appear.
+export function summaryItems(errors: SignalFieldErrors, idPrefix: string): ErrorSummaryItem[] {
+  return signalTextFields.flatMap((field) => {
+    const message = errors[field]
+    return message ? [{ fieldId: signalFieldId(idPrefix, field), message }] : []
+  })
 }

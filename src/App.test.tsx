@@ -118,18 +118,40 @@ describe('SignalDesk', () => {
     await user.click(screen.getByRole('button', { name: 'Save signal' }))
 
     const nameInput = screen.getByLabelText('Name')
+    const summary = screen.getByRole('region', { name: 'There is a problem' })
 
-    expect(nameInput).toHaveFocus()
+    expect(summary).toHaveFocus()
+    expect(within(summary).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'The name is empty. Enter a name for the signal.',
+      'The evidence is empty. Describe where the signal came up.',
+    ])
     expect(nameInput).toHaveAttribute('aria-invalid', 'true')
-    expect(nameInput).toHaveAccessibleDescription('Enter a name for the signal.')
+    expect(nameInput).toHaveAccessibleDescription('The name is empty. Enter a name for the signal.')
     expect(screen.getByLabelText('Evidence')).toHaveAccessibleDescription(
-      'Describe where the signal came up.',
+      'The evidence is empty. Describe where the signal came up.',
     )
+    // What was typed is kept, and a link takes focus to its field.
+    expect(nameInput).toHaveValue('   ')
+    await user.click(within(summary).getByRole('link', { name: /^The name is empty/ }))
+    expect(nameInput).toHaveFocus()
     expect(screen.getByText('Showing 5 of 5 signals')).toBeInTheDocument()
 
     await user.type(nameInput, 'GraphQL')
 
     expect(nameInput).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('moves focus back to the summary on every failed submit', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+
+    await user.click(screen.getByRole('button', { name: 'Save signal' }))
+    expect(screen.getByRole('region', { name: 'There is a problem' })).toHaveFocus()
+
+    await user.click(screen.getByLabelText('Next step (optional)'))
+    await user.click(screen.getByRole('button', { name: 'Save signal' }))
+
+    expect(screen.getByRole('region', { name: 'There is a problem' })).toHaveFocus()
   })
 
   it('does not require a next step', async () => {

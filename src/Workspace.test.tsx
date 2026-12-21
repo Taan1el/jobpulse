@@ -227,7 +227,7 @@ describe('scoring panel', () => {
     expect(screen.queryByLabelText('Category name', { selector: '#scoring-name-4' })).not.toBeInTheDocument()
   })
 
-  it('explains an invalid weight, a duplicate name and a bad half-life, and focuses the field', async () => {
+  it('explains an invalid weight, a duplicate name and a bad half-life in a summary that takes focus', async () => {
     const user = userEvent.setup()
     await renderApp()
 
@@ -236,11 +236,13 @@ describe('scoring panel', () => {
     await user.type(weight, '0')
     await user.click(screen.getByRole('button', { name: 'Save scoring' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'The weight for "Frontend" must be a number above 0 and at most 100.',
-    )
-    expect(weight).toHaveFocus()
+    const summary = screen.getByRole('region', { name: 'There is a problem' })
+    expect(summary).toHaveFocus()
+    expect(summary).toHaveTextContent('The weight for "Frontend" must be a number above 0 and at most 100.')
+    expect(weight).toHaveValue('0')
     expect(weight).toHaveAttribute('aria-invalid', 'true')
+    await user.click(within(summary).getByRole('link'))
+    expect(weight).toHaveFocus()
 
     await user.clear(weight)
     await user.type(weight, '1')
@@ -249,14 +251,17 @@ describe('scoring panel', () => {
     await user.type(second, 'frontend')
     await user.click(screen.getByRole('button', { name: 'Save scoring' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('The category "frontend" is listed twice.')
+    expect(screen.getByRole('region', { name: 'There is a problem' })).toHaveTextContent('The category "frontend" is listed twice. Rename or remove one of them.')
 
     await user.clear(second)
     await user.type(second, 'Backend')
     await user.type(screen.getByLabelText('Recency half-life in days (optional)'), '0')
     await user.click(screen.getByRole('button', { name: 'Save scoring' }))
 
-    expect(screen.getByRole('alert')).toHaveTextContent('The half-life must be a whole number of days from 1 to 3650')
+    const last = screen.getByRole('region', { name: 'There is a problem' })
+    expect(last).toHaveTextContent('The half-life must be a whole number of days from 1 to 3650')
+    expect(last).toHaveFocus()
+    await user.click(within(last).getByRole('link'))
     expect(screen.getByLabelText('Recency half-life in days (optional)')).toHaveFocus()
   })
 

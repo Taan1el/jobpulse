@@ -76,13 +76,23 @@ describe('Editing and deleting signals', () => {
     await user.clear(within(form).getByLabelText('Evidence'))
     await user.click(within(form).getByRole('button', { name: 'Save changes' }))
 
-    expect(name).toHaveFocus()
+    const summary = within(form).getByRole('region', { name: 'There is a problem' })
+    expect(summary).toHaveFocus()
     expect(name).toHaveAccessibleDescription(
-      'Another signal already tracks "rest integration".',
+      'Another signal already tracks "rest integration". Enter a different name.',
     )
     expect(within(form).getByLabelText('Evidence')).toHaveAccessibleDescription(
-      'Describe where the signal came up.',
+      'The evidence is empty. Describe where the signal came up.',
     )
+    expect(within(summary).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '#edit-signal-name-input',
+      '#edit-signal-evidence-input',
+    ])
+    // The values typed so far are still there.
+    expect(name).toHaveValue('rest integration')
+
+    await user.click(within(summary).getByRole('link', { name: /^The evidence is empty/ }))
+    expect(within(form).getByLabelText('Evidence')).toHaveFocus()
     expect(saved().signals[0].name).toBe('React + TypeScript')
   })
 
@@ -218,11 +228,33 @@ describe('Renaming and deleting tasks', () => {
     await user.click(within(buildOrder()).getByRole('button', { name: 'Save title' }))
 
     expect(field).toHaveFocus()
-    expect(field).toHaveAccessibleDescription('Enter a task title.')
+    expect(field).toHaveAccessibleDescription('The task title is empty. Enter a title for the task.')
 
     await user.click(within(buildOrder()).getByRole('button', { name: 'Cancel' }))
 
     expect(screen.getByRole('button', { name: 'Rename: Write component tests' })).toHaveFocus()
+  })
+
+  it('explains a queue count outside 1 to 10 instead of ignoring it, and keeps the value', async () => {
+    const user = userEvent.setup()
+    await renderApp()
+    const count = within(buildOrder()).getByLabelText('Top signals to queue')
+    const before = activeState().tasks.length
+
+    await user.clear(count)
+    await user.type(count, '11')
+    await user.click(within(buildOrder()).getByRole('button', { name: 'Queue top signals' }))
+
+    expect(count).toHaveFocus()
+    expect(count).toHaveValue(11)
+    expect(count).toHaveAccessibleDescription(
+      'The number of signals to queue must be a whole number from 1 to 10. Enter a number in that range.',
+    )
+    expect(activeState().tasks).toHaveLength(before)
+
+    await user.clear(count)
+    await user.type(count, '2')
+    expect(count).not.toHaveAttribute('aria-invalid')
   })
 
   it('deletes a task after confirmation and keeps it when cancelled', async () => {

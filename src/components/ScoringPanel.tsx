@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import type { ScoringSettings, WorkSignal } from '../../shared/signaldesk'
 import { isValidWeight, maxHalfLifeDays, maxWeight, round2 } from '../state/scoring'
 import { formatCount } from '../utils/pluralize'
+import { ErrorSummary, useErrorSummary } from './ErrorSummary'
 
 type ScoringPanelProps = {
   scoring: ScoringSettings
@@ -39,6 +40,7 @@ export function ScoringPanel({ scoring, signals, onSave }: ScoringPanelProps) {
   const [halfLife, setHalfLife] = useState(scoring.halfLifeDays ? String(scoring.halfLifeDays) : '')
   const [problem, setProblem] = useState<Problem>()
   const [nextKey, setNextKey] = useState(scoring.categories.length)
+  const { summaryRef, focusSummary } = useErrorSummary()
 
   const usedBy = (original: string | null) =>
     original === null ? 0 : signals.filter((signal) => signal.category === original).length
@@ -49,7 +51,6 @@ export function ScoringPanel({ scoring, signals, onSave }: ScoringPanelProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = event.currentTarget
     const seen = new Set<string>()
     const categories: ScoringSettings['categories'] = []
     const renames: Record<string, string> = {}
@@ -59,9 +60,9 @@ export function ScoringPanel({ scoring, signals, onSave }: ScoringPanelProps) {
       const name = row.name.trim()
       const weight = Number(row.weight)
       if (!name) {
-        found = { message: 'Every category needs a name.', field: `scoring-name-${row.key}` }
+        found = { message: 'A category name is empty. Enter a name, or remove that category.', field: `scoring-name-${row.key}` }
       } else if (seen.has(name.toLowerCase())) {
-        found = { message: `The category "${name}" is listed twice.`, field: `scoring-name-${row.key}` }
+        found = { message: `The category "${name}" is listed twice. Rename or remove one of them.`, field: `scoring-name-${row.key}` }
       } else if (row.weight.trim() === '' || !isValidWeight(weight)) {
         found = {
           message: `The weight for "${name}" must be a number above 0 and at most ${maxWeight}.`,
@@ -93,10 +94,7 @@ export function ScoringPanel({ scoring, signals, onSave }: ScoringPanelProps) {
 
     if (found) {
       setProblem(found)
-      const field = form.elements.namedItem(found.field)
-      if (field instanceof HTMLElement) {
-        field.focus()
-      }
+      focusSummary()
       return
     }
 
@@ -115,6 +113,10 @@ export function ScoringPanel({ scoring, signals, onSave }: ScoringPanelProps) {
         latest mention, and stays 1 when recency is off or a signal has no date.
       </p>
       <form aria-labelledby="scoring-heading" className="scoring-form" noValidate onSubmit={handleSubmit}>
+        <ErrorSummary
+          items={problem ? [{ fieldId: problem.field, message: problem.message }] : []}
+          summaryRef={summaryRef}
+        />
         <ul aria-label="Categories and weights" className="scoring-rows">
           {draft.map((row) => {
             const used = usedBy(row.original)
@@ -172,11 +174,6 @@ export function ScoringPanel({ scoring, signals, onSave }: ScoringPanelProps) {
             value={halfLife}
           />
         </div>
-        {problem && (
-          <p className="field-error" role="alert">
-            {problem.message}
-          </p>
-        )}
         <div className="detail-actions">
           <button
             className="btn btn-secondary"

@@ -62,7 +62,8 @@ describe('SignalDesk accessibility', () => {
     await user.clear(screen.getByLabelText('Task title'))
     await user.click(screen.getByRole('button', { name: 'Save title' }))
 
-    expect(screen.getAllByText(/^Enter (a name for the signal|a task title)/)).toHaveLength(2)
+    // The name error appears in the summary and beside the field; the task title error beside its field.
+    expect(screen.getAllByText(/^The (name is empty\. Enter a name for the signal|task title is empty)/)).toHaveLength(3)
     expect(await findViolations(container)).toEqual([])
   }, 15000)
 

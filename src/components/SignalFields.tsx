@@ -1,6 +1,6 @@
 import type { SignalCategory } from '../../shared/signaldesk'
 import type { NewSignal } from '../state/signalDeskReducer'
-import type { SignalFieldErrors, SignalTextField } from './signalValidation'
+import { signalFieldId, type SignalFieldErrors, type SignalTextField } from './signalValidation'
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) {
@@ -32,10 +32,10 @@ export function SignalFields({
   onChange,
 }: SignalFieldsProps) {
   const ids = {
-    name: `${idPrefix}-name-input`,
+    name: signalFieldId(idPrefix, 'name'),
     category: `${idPrefix}-category-select`,
-    evidence: `${idPrefix}-evidence-input`,
-    nextStep: `${idPrefix}-next-step-input`,
+    evidence: signalFieldId(idPrefix, 'evidence'),
+    nextStep: signalFieldId(idPrefix, 'nextStep'),
   }
   const errorId = (field: SignalTextField) => `${ids[field]}-error`
   const errorProps = (field: SignalTextField) => ({
