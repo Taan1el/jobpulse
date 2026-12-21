@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import type { MouseEvent } from 'react'
 import type { WorkspaceMode } from '../local/store'
 
 type WorkspaceBarProps = {
@@ -7,6 +9,8 @@ type WorkspaceBarProps = {
   unbacked: boolean
   // The workspace holds data, or a record that cannot be read, that Clear removes.
   canClear: boolean
+  // Whether the browser agreed to keep the saved workspace.
+  persistence: 'unknown' | 'granted' | 'denied'
   notice: string
   error: string
   onModeChange: (mode: WorkspaceMode) => void
@@ -21,6 +25,7 @@ export function WorkspaceBar({
   busy,
   unbacked,
   canClear,
+  persistence,
   notice,
   error,
   onModeChange,
@@ -29,6 +34,34 @@ export function WorkspaceBar({
   onExportWorkspace,
   onDismissNotice,
 }: WorkspaceBarProps) {
+  const sourceRef = useRef<HTMLSelectElement>(null)
+  // A control that removes itself when used: Clear workspace, Export a backup file, Dismiss.
+  const leaving = useRef<HTMLElement | null>(null)
+
+  // Once such a control is gone, focus goes to the first control of the bar instead of the page body.
+  useEffect(() => {
+    const control = leaving.current
+    const source = sourceRef.current
+    if (!control || !source) {
+      return
+    }
+    if (!control.isConnected) {
+      // The select is disabled while an action is running; the next render tries again.
+      if (!source.disabled) {
+        leaving.current = null
+        source.focus()
+      }
+    } else if (!busy && document.activeElement !== control) {
+      // The person moved on without the control going away.
+      leaving.current = null
+    }
+  })
+
+  const removing = (action: () => void) => (event: MouseEvent<HTMLElement>) => {
+    leaving.current = event.currentTarget
+    action()
+  }
+
   return (
     <section aria-label="Workspace" className="demo-bar">
       <div className="demo-bar-inner workspace-controls">
@@ -38,6 +71,7 @@ export function WorkspaceBar({
             disabled={busy}
             id="workspace-data-source"
             onChange={(event) => onModeChange(event.target.value as WorkspaceMode)}
+            ref={sourceRef}
             value={mode}
           >
             <option value="sample">Sample data</option>
@@ -51,7 +85,7 @@ export function WorkspaceBar({
             </button>
           )}
           {canClear && (
-            <button className="link-btn" disabled={busy} onClick={onClear} type="button">
+            <button className="link-btn" disabled={busy} onClick={removing(onClear)} type="button">
               Clear workspace
             </button>
           )}
@@ -71,15 +105,24 @@ export function WorkspaceBar({
           {mode === 'workspace' && unbacked && (
             <p>
               Changes are saved in this browser only.{' '}
-              <button className="link-btn" onClick={onExportWorkspace} type="button">
+              <button className="link-btn" onClick={removing(onExportWorkspace)} type="button">
                 Export a backup file
               </button>
+            </p>
+          )}
+          {mode === 'workspace' && persistence === 'granted' && (
+            <p>Your browser has agreed to keep this workspace unless you clear site data.</p>
+          )}
+          {mode === 'workspace' && persistence === 'denied' && (
+            <p>
+              Your browser may clear this workspace when it runs low on space. Export a backup
+              file to keep a copy.
             </p>
           )}
           {notice && (
             <p>
               {notice}{' '}
-              <button className="link-btn" onClick={onDismissNotice} type="button">
+              <button className="link-btn" onClick={removing(onDismissNotice)} type="button">
                 Dismiss
               </button>
             </p>

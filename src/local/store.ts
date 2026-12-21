@@ -37,6 +37,8 @@ export type StoreState = {
   unbacked: boolean
   // Set when the saved workspace exists but cannot be read.
   unreadable: boolean
+  // Whether the browser agreed to keep the saved workspace. Stays unknown when the browser cannot be asked.
+  persistence: 'unknown' | 'granted' | 'denied'
   notice: string
   error: string
 }
@@ -50,6 +52,7 @@ function freshState(): StoreState {
     saved: false,
     unbacked: false,
     unreadable: false,
+    persistence: 'unknown',
     notice: '',
     error: '',
   }
@@ -62,9 +65,16 @@ let stopListening: (() => void) | undefined
 let writes: Promise<void> = Promise.resolve()
 // The message shown for the last failed save, so a later good save can take it down.
 let saveError = ''
+// Persistent storage is requested once, after the first save that works.
+let persistenceAsked = false
 const listeners = new Set<() => void>()
-// Work started by another tab's save, so tests can wait for it to finish.
+// Work started by another tab's save or by a persistence request, so tests can wait for it to finish.
 const following = new Set<Promise<void>>()
+
+function track(task: Promise<void>) {
+  const tracked = task.finally(() => following.delete(tracked))
+  following.add(tracked)
+}
 
 export function subscribeStore(listener: () => void) {
   listeners.add(listener)
@@ -103,6 +113,47 @@ function restore(record: StoredWorkspace) {
     throw new SavedWorkspaceError(unreadableMessage(result.error.replace(/\.$/, '')))
   }
   return { workspace: result.state, unbacked: record.unbacked === true }
+}
+
+/**
+ * Asks the browser once to keep the workspace when storage runs low, and records
+ * the answer. Browsers without the Storage API are left alone.
+ */
+function requestPersistence() {
+  track(askForPersistence())
+}
+
+async function askForPersistence() {
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage
+  if (persistenceAsked || !storage || typeof storage.persist !== 'function') {
+    return
+  }
+  persistenceAsked = true
+  try {
+    const granted = (await storage.persisted?.()) || (await storage.persist())
+    publish({ persistence: granted ? 'granted' : 'denied' })
+  } catch {
+    // The answer stays unknown and nothing is shown.
+  }
+}
+
+// A workspace that was already protected on an earlier visit says so without asking again.
+function showExistingPersistence() {
+  track(readExistingPersistence())
+}
+
+async function readExistingPersistence() {
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage
+  if (!state.saved || !storage || typeof storage.persisted !== 'function') {
+    return
+  }
+  try {
+    if (await storage.persisted()) {
+      publish({ persistence: 'granted' })
+    }
+  } catch {
+    // The answer stays unknown and nothing is shown.
+  }
 }
 
 function toRecord(workspace: SignalDeskState, unbacked: boolean): StoredWorkspace {
@@ -161,6 +212,7 @@ async function moveLegacyData() {
       unbacked: true,
       notice: 'Signals saved by an earlier version were moved into your workspace.',
     })
+    requestPersistence()
   }
   removeLegacyState()
 }
@@ -181,8 +233,7 @@ async function followOtherTab() {
 }
 
 function follow() {
-  const task = followOtherTab().finally(() => following.delete(task))
-  following.add(task)
+  track(followOtherTab())
 }
 
 export function initializeStore() {
@@ -208,6 +259,7 @@ export function initializeStore() {
     }
     publish({ ready: true })
     stopListening ??= subscribeToOtherTabs(follow)
+    showExistingPersistence()
   })().catch((error: unknown) => {
     initialization = undefined
     publish({
@@ -240,6 +292,7 @@ function persist(workspace: SignalDeskState, unbacked: boolean) {
       publish({ error: saveError })
       return
     }
+    requestPersistence()
     // A later save that works means the earlier failure no longer applies.
     if (saveError && state.error === saveError) {
       publish({ error: '' })
@@ -306,6 +359,7 @@ export async function replaceWorkspace(next: SignalDeskState) {
     error: '',
     notice: '',
   })
+  requestPersistence()
 }
 
 /** Records that the workspace was written to a file, so the backup reminder goes away. */
@@ -359,6 +413,7 @@ export function resetStoreForTests() {
   initialization = undefined
   writes = Promise.resolve()
   saveError = ''
+  persistenceAsked = false
   revision = 0
   state = freshState()
   resetWorkspaceDatabase()

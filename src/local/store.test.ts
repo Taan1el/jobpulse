@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { emptyState, initialState, type SignalDeskState } from '../../shared/signaldesk'
 import { storageKey } from '../state/storage'
 import {
@@ -44,6 +44,13 @@ const legacy = {
   tasks: [],
   importedBatchIds: [],
 }
+
+const realNavigator = navigator
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.stubGlobal('navigator', realNavigator)
+})
 
 describe('workspace store', () => {
   it('starts on the sample data with an empty workspace', async () => {
@@ -345,5 +352,70 @@ describe('more than one tab', () => {
 
     expect(getStoreState().ready).toBe(true)
     expect(getStoreState().error).toMatch(/Close the other SignalDesk tabs, then reload this page/)
+  })
+  describe('persistent storage', () => {
+    function stubStorage(persist: () => Promise<boolean>, persisted: () => Promise<boolean> = async () => false) {
+      const storage = { persist: vi.fn<() => Promise<boolean>>(persist), persisted: vi.fn<() => Promise<boolean>>(persisted) }
+      vi.stubGlobal('navigator', { ...navigator, storage })
+      return storage
+    }
+
+    it('asks once after the first save that works and records the answer', async () => {
+      const storage = stubStorage(async () => true)
+      await initializeStore()
+      expect(storage.persist).not.toHaveBeenCalled()
+      expect(getStoreState().persistence).toBe('unknown')
+
+      dispatchWorkspace(add)
+      await settleStore()
+      dispatchWorkspace({ type: 'mentionAdded', signalId: getStoreState().workspace.signals[0].id, date: '2026-12-19' })
+      await settleStore()
+
+      expect(storage.persist).toHaveBeenCalledTimes(1)
+      expect(getStoreState().persistence).toBe('granted')
+    })
+
+    it('records a refusal after an import is saved', async () => {
+      const storage = stubStorage(async () => false)
+      await initializeStore()
+      await replaceWorkspace(emptyState())
+      await settleStore()
+
+      expect(getStoreState().persistence).toBe('denied')
+      expect(storage.persist).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not ask when the first save fails', async () => {
+      const storage = stubStorage(async () => true)
+      await initializeStore()
+      vi.spyOn(globalThis, 'structuredClone').mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError')
+      })
+
+      dispatchWorkspace(add)
+      await settleStore()
+
+      expect(storage.persist).not.toHaveBeenCalled()
+      expect(getStoreState().persistence).toBe('unknown')
+    })
+
+    it('shows an earlier grant on load without asking again', async () => {
+      await initializeStore()
+      await replaceWorkspace(emptyState())
+      const storage = stubStorage(async () => true, async () => true)
+
+      await reload()
+      await settleStore()
+
+      expect(storage.persist).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet in a browser without the Storage API', async () => {
+      await initializeStore()
+      await replaceWorkspace(emptyState())
+      await settleStore()
+
+      expect(getStoreState().persistence).toBe('unknown')
+    })
   })
 })

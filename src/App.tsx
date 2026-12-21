@@ -372,6 +372,7 @@ function App() {
         error={[store.error, actionError].filter(Boolean).join(' ')}
         mode={store.mode}
         notice={store.notice}
+        persistence={store.persistence}
         onClear={clearWorkspace}
         onDismissNotice={dismissNotice}
         onExportWorkspace={() => void exportWorkspace()}

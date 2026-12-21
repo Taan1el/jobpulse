@@ -41,9 +41,12 @@ function captureDownloads() {
   return files
 }
 
+const realNavigator = navigator
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.stubGlobal('navigator', realNavigator)
 })
 
 describe('CSV import', () => {
@@ -357,6 +360,36 @@ describe('workspace bar', () => {
     expect(await loadWorkspace()).toBeNull()
   })
 
+  it('moves focus to the data source control when Clear workspace removes itself', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await renderApp()
+    const dialog = await openCsvDialog(user)
+    chooseCsv(dialog, `${header}\nSlow export,Issue,3,Two tickets\n`)
+    await within(dialog).findByText(/Merging adds 1 new signal/)
+    await user.click(within(dialog).getByRole('button', { name: 'Merge into workspace' }))
+
+    await user.click(screen.getByRole('button', { name: 'Clear workspace' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear workspace' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByLabelText('Data source')).toHaveFocus())
+  })
+
+  it('moves focus to the data source control after Export a backup file removes itself', async () => {
+    const user = userEvent.setup()
+    captureDownloads()
+    await renderApp()
+    const dialog = await openCsvDialog(user)
+    chooseCsv(dialog, `${header}\nSlow export,Issue,3,Two tickets\n`)
+    await within(dialog).findByText(/Merging adds 1 new signal/)
+    await user.click(within(dialog).getByRole('button', { name: 'Merge into workspace' }))
+
+    await user.click(await screen.findByRole('button', { name: 'Export a backup file' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Export a backup file' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByLabelText('Data source')).toHaveFocus())
+  })
+
   it('reopens on the workspace with the saved signals', async () => {
     const user = userEvent.setup()
     const first = await renderApp()
@@ -395,6 +428,25 @@ describe('workspace bar', () => {
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
 
     expect(screen.queryByText(/were moved into your workspace/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Data source')).toHaveFocus()
+  })
+
+  it('says plainly whether the browser agreed to keep the saved workspace', async () => {
+    const user = userEvent.setup()
+    const persist = vi.fn<() => Promise<boolean>>(async () => false)
+    vi.stubGlobal('navigator', { ...navigator, storage: { persist, persisted: async () => false } })
+    await renderApp()
+    expect(screen.queryByText(/Your browser may clear this workspace/)).not.toBeInTheDocument()
+
+    const dialog = await openCsvDialog(user)
+    chooseCsv(dialog, `${header}\nSlow export,Issue,3,Two tickets\n`)
+    await within(dialog).findByText(/Merging adds 1 new signal/)
+    await user.click(within(dialog).getByRole('button', { name: 'Merge into workspace' }))
+
+    expect(
+      await screen.findByText('Your browser may clear this workspace when it runs low on space. Export a backup file to keep a copy.'),
+    ).toBeInTheDocument()
+    expect(persist).toHaveBeenCalledTimes(1)
   })
 
   it('explains a workspace that cannot be read and clears it', async () => {
