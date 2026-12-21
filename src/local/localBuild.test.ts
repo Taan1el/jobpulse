@@ -85,6 +85,17 @@ describe('Pages local app build', () => {
     expect(html).not.toContain('og:url');
   });
 
+  it('blocks plugins and base tag changes and adds no script exceptions', () => {
+    const directives = new Map(LOCAL_CSP.split(';').map((part) => {
+      const [name, ...values] = part.trim().split(/\s+/);
+      return [name, values] as const;
+    }));
+    expect(directives.get('object-src')).toEqual(["'none'"]);
+    expect(directives.get('base-uri')).toEqual(["'none'"]);
+    expect(directives.get('form-action')).toEqual(["'none'"]);
+    expect(directives.get('script-src')).toEqual(["'self'"]);
+  });
+
   it('keeps the Pages CSP plugin out of development', async () => {
     const config = await resolveConfig({ root: clientRoot, mode: 'development' }, 'serve');
     expect(config.plugins.some((plugin) => plugin.name === 'local-first-build')).toBe(false);
